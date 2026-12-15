@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Quadros · Tasks Kanban{% endblock %}
+
+{% block content %}
+  <section class="page-heading">
+    <div>
+      <p class="eyebrow">Seu espaço de trabalho</p>
+      <h1>Quadros</h1>
+      <p class="muted">Crie um quadro para organizar um projeto ou fluxo.</p>
+    </div>
+  </section>
+
+  <section class="panel create-panel" aria-labelledby="create-board-title">
+    <h2 id="create-board-title">Criar quadro</h2>
+    <form method="post" action="{{ url_for('main.create_board') }}" class="inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label class="sr-only" for="board-name">Nome do quadro</label>
+      <input id="board-name" name="name" maxlength="120" required
+             placeholder="Ex.: Projeto novo">
+      <button class="button button-primary" type="submit">Criar quadro</button>
+    </form>
+    {% if errors.get("name") %}
+      <p class="field-error" role="alert">{{ errors["name"] }}</p>
+    {% endif %}
+  </section>
+
+  <section class="board-grid" aria-label="Seus quadros">
+    {% for board in boards %}
+      {% set active_cards = board.cards|rejectattr("archived_at")|list %}
+      <article class="board-tile">
+        <a class="board-tile-link" href="{{ url_for('main.show_board', board_id=board.id) }}">
+          <span class="tile-icon" aria-hidden="true">▦</span>
+          <h2>{{ board.name }}</h2>
+          <p>{{ board.columns|length }} colunas · {{ active_cards|length }} cards</p>
+        </a>
+        <form method="post" action="{{ url_for('main.delete_board', board_id=board.id) }}"
+              onsubmit="return confirm('Excluir este quadro e seus cards?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="button button-danger button-small" type="submit">
+            Excluir quadro
+          </button>
+        </form>
+      </article>
+    {% else %}
+      <p class="empty-state">Ainda não há quadros. Crie o primeiro acima.</p>
+    {% endfor %}
+  </section>
+{% endblock %}

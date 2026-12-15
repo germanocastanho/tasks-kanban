@@ -1,0 +1,103 @@
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from src.db import db
+
+
+def current_time() -> datetime:
+    return datetime.now(UTC)
+
+
+class Board(db.Model):
+    __tablename__ = "boards"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=current_time, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=current_time,
+        onupdate=current_time,
+        nullable=False,
+    )
+    columns: Mapped[list[BoardColumn]] = relationship(
+        back_populates="board",
+        cascade="all, delete-orphan",
+        order_by="BoardColumn.position",
+    )
+    cards: Mapped[list[Card]] = relationship(
+        back_populates="board",
+        cascade="all, delete-orphan",
+    )
+
+
+class BoardColumn(db.Model):
+    __tablename__ = "columns"
+    __table_args__ = (Index("ix_columns_board_position", "board_id", "position"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    board_id: Mapped[int] = mapped_column(
+        ForeignKey("boards.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    position: Mapped[int] = mapped_column(nullable=False, default=1024)
+    wip_limit: Mapped[int | None] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=current_time, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=current_time,
+        onupdate=current_time,
+        nullable=False,
+    )
+    board: Mapped[Board] = relationship(back_populates="columns")
+    cards: Mapped[list[Card]] = relationship(
+        back_populates="column",
+        cascade="all, delete-orphan",
+        order_by="(Card.position, Card.id)",
+    )
+
+
+class Card(db.Model):
+    __tablename__ = "cards"
+    __table_args__ = (
+        Index(
+            "ix_cards_column_archived_position", "column_id", "archived_at", "position"
+        ),
+        Index("ix_cards_board_archived_due", "board_id", "archived_at", "due_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    board_id: Mapped[int] = mapped_column(
+        ForeignKey("boards.id", ondelete="CASCADE"), nullable=False
+    )
+    column_id: Mapped[int] = mapped_column(
+        ForeignKey("columns.id", ondelete="CASCADE"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    description_markdown: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    priority: Mapped[str] = mapped_column(String(20), nullable=False, default="medium")
+    assignee_text: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    position: Mapped[int] = mapped_column(nullable=False, default=1024)
+    archived_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=current_time, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=current_time,
+        onupdate=current_time,
+        nullable=False,
+    )
+    board: Mapped[Board] = relationship(back_populates="cards")
+    column: Mapped[BoardColumn] = relationship(back_populates="cards")
