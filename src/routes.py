@@ -13,21 +13,27 @@ from flask import (
 from flask.typing import ResponseReturnValue
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import selectinload
 
 from src.db import db
 from src.models import Board, BoardColumn, Card, current_time
 
 main = Blueprint("main", __name__)
 
-DEFAULT_COLUMNS = ("A Fazer", "Em andamento", "Concluído")
+DEFAULT_COLUMNS = ("To Do", "In Progress", "Done")
 POSITION_GAP = 1024
 
 
-def get_board_or_404(board_id: int) -> Board:
-    board = db.session.get(Board, board_id)
+def get_board() -> Board:
+    """Return the single board, creating it with default columns if missing."""
+    board = db.session.scalar(select(Board))
     if board is None:
-        abort(404)
+        board = Board(name="Main board")
+        board.columns = [
+            BoardColumn(name=name, position=(index + 1) * POSITION_GAP)
+            for index, name in enumerate(DEFAULT_COLUMNS)
+        ]
+        db.session.add(board)
+        db.session.commit()
     return board
 
 
@@ -144,120 +150,60 @@ def move_card_from_form(card: Card) -> ResponseReturnValue:
     if target.id == card.column_id:
         max_index -= 1
     if target_index < 0 or target_index > max_index:
-        flash("O card já está nessa posição.", "error")
+        flash("The card is already in this position.", "error")
         return redirect(url_for("main.show_board", board_id=board.id), code=303)
 
     move_card_to_index(card, target, target_index)
     db.session.commit()
-    flash("Card movido.", "success")
+    flash("Card moved.", "success")
     return redirect(url_for("main.show_board", board_id=board.id), code=303)
 
 
 @main.get("/")
 def home() -> ResponseReturnValue:
-    return redirect(url_for("main.list_boards"))
+    return redirect(url_for("main.show_board"))
 
 
 @main.get("/boards")
-def list_boards() -> str:
-    boards = db.session.scalars(
-        select(Board)
-        .options(selectinload(Board.columns), selectinload(Board.cards))
-        .order_by(Board.name)
-    ).all()
-    return render_template("boards.html", boards=boards, errors={})
-
-
-@main.post("/boards")
-def create_board() -> ResponseReturnValue:
-    name = valid_text(request.form.get("name", ""), 120)
-    if name is None:
-        return (
-            render_template(
-                "boards.html",
-                boards=db.session.scalars(
-                    select(Board)
-                    .options(selectinload(Board.columns), selectinload(Board.cards))
-                    .order_by(Board.name)
-                ).all(),
-                errors={"name": "Informe um nome com até 120 caracteres."},
-            ),
-            422,
-        )
-
-    board = Board(name=name)
-    board.columns = [
-        BoardColumn(name=column_name, position=(index + 1) * POSITION_GAP)
-        for index, column_name in enumerate(DEFAULT_COLUMNS)
-    ]
-    db.session.add(board)
-    db.session.commit()
-    flash("Quadro criado.", "success")
-    return redirect(url_for("main.show_board", board_id=board.id), code=303)
+def list_boards() -> ResponseReturnValue:
+    return redirect(url_for("main.show_board"))
 
 
 @main.get("/boards/<int:board_id>")
+@main.get("/boards/<int:board_id>/cards")
 def show_board(board_id: int) -> ResponseReturnValue:
-    board = db.session.scalar(
-        select(Board)
-        .where(Board.id == board_id)
-        .options(
-            selectinload(Board.columns).selectinload(BoardColumn.cards),
-        )
-    )
+    board = db.session.get(Board, board_id)
     if board is None:
-        abort(404)
+        board = get_board()
+
+    query = request.args.get("q", "").strip().lower()
+    assignee = request.args.get("assignee", "").strip()
+    priority = request.args.get("priority", "").strip()
+    overdue = request.args.get("overdue", "").strip() == "1"
+
+    for column in board.columns:
+        filtered = []
+        for card in column.cards:
+            if card.archived_at is not None:
+                continue
+            if query and query not in card.title.lower():
+                continue
+            if assignee and (card.assignee_text or "").lower() != assignee.lower():
+                continue
+            if priority and card.priority != priority:
+                continue
+            if overdue and not card.is_overdue:
+                continue
+            filtered.append(card)
+        column._filtered_cards = filtered
+
+    board._filtered = True
+    board._filter_query = query
+    board._filter_assignee = assignee
+    board._filter_priority = priority
+    board._filter_overdue = overdue
+
     return render_board(board)
-
-
-@main.post("/boards/<int:board_id>/update")
-def update_board(board_id: int) -> ResponseReturnValue:
-    board = get_board_or_404(board_id)
-    name = valid_text(request.form.get("name", ""), 120)
-    if name is None:
-        return (
-            render_template(
-                "board.html",
-                board=board,
-                errors={"board_name": "Informe um nome com até 120 caracteres."},
-            ),
-            422,
-        )
-
-    board.name = name
-    db.session.commit()
-    flash("Quadro atualizado.", "success")
-    return redirect(url_for("main.show_board", board_id=board.id), code=303)
-
-
-@main.post("/boards/<int:board_id>/delete")
-def delete_board(board_id: int) -> ResponseReturnValue:
-    board = get_board_or_404(board_id)
-    db.session.delete(board)
-    db.session.commit()
-    flash("Quadro excluído.", "success")
-    return redirect(url_for("main.list_boards"), code=303)
-
-
-@main.post("/boards/<int:board_id>/columns")
-def create_column(board_id: int) -> ResponseReturnValue:
-    board = get_board_or_404(board_id)
-    name = valid_text(request.form.get("name", ""), 80)
-    if name is None:
-        return (
-            render_template(
-                "board.html",
-                board=board,
-                errors={"column_name": "Informe um nome com até 80 caracteres."},
-            ),
-            422,
-        )
-
-    position = max((column.position for column in board.columns), default=0)
-    board.columns.append(BoardColumn(name=name, position=position + POSITION_GAP))
-    db.session.commit()
-    flash("Coluna criada.", "success")
-    return redirect(url_for("main.show_board", board_id=board.id), code=303)
 
 
 @main.post("/columns/<int:column_id>/update")
@@ -268,12 +214,12 @@ def update_column(column_id: int) -> ResponseReturnValue:
         return render_board(
             column.board,
             status=422,
-            errors={"column_name": "Informe um nome com até 80 caracteres."},
+            errors={"column_name": "Enter a name with up to 80 characters."},
         )
 
     column.name = name
     db.session.commit()
-    flash("Coluna atualizada.", "success")
+    flash("Column updated.", "success")
     return redirect(url_for("main.show_board", board_id=column.board_id), code=303)
 
 
@@ -291,7 +237,7 @@ def move_column(column_id: int) -> ResponseReturnValue:
         return render_board(
             column.board,
             status=422,
-            errors={"column_order": "A coluna já está nessa posição."},
+            errors={"column_order": "The column is already in this position."},
         )
 
     neighbor = columns[neighbor_index]
@@ -300,49 +246,34 @@ def move_column(column_id: int) -> ResponseReturnValue:
     return redirect(url_for("main.show_board", board_id=column.board_id), code=303)
 
 
-@main.post("/columns/<int:column_id>/delete")
-def delete_column(column_id: int) -> ResponseReturnValue:
-    column = get_column_or_404(column_id)
-    board = column.board
-    target_id = request.form.get("target_column_id", type=int)
-    cards = list(column.cards)
-
-    if cards:
-        target = next((item for item in board.columns if item.id == target_id), None)
-        if target is None or target.id == column.id:
-            return render_board(
-                board,
-                status=422,
-                errors={
-                    "column_delete": (
-                        "Escolha outra coluna para preservar os cards existentes."
-                    )
-                },
-            )
-        position = max((card.position for card in target.cards), default=0)
-        for card in cards:
-            position += POSITION_GAP
-            card.column = target
-            card.position = position
-
-    db.session.delete(column)
-    db.session.commit()
-    flash("Coluna excluída; os cards foram preservados.", "success")
-    return redirect(url_for("main.show_board", board_id=board.id), code=303)
-
-
 @main.post("/columns/<int:column_id>/cards")
 def create_card(column_id: int) -> ResponseReturnValue:
     column = get_column_or_404(column_id)
     title = valid_text(request.form.get("title", ""), 200)
     description = request.form.get("description", "").strip()
-    if title is None or len(description) > 10_000:
+    priority = request.form.get("priority", "medium").strip()
+    assignee = request.form.get("assignee_text", "").strip() or None
+    due_at_str = request.form.get("due_at", "").strip()
+    due_at = None
+    if due_at_str:
+        from datetime import UTC, datetime
+
+        try:
+            due_at = datetime.strptime(due_at_str, "%Y-%m-%dT%H:%M").replace(tzinfo=UTC)
+        except ValueError:
+            due_at = None
+    if (
+        title is None
+        or len(description) > 10_000
+        or priority not in {"low", "medium", "high"}
+    ):
         return render_board(
             column.board,
             status=422,
             errors={
                 "card": (
-                    "Informe um título válido e descrição de até 10.000 caracteres."
+                    "Enter a valid title, a description of up to 10,000 characters, "
+                    "and a valid priority."
                 )
             },
         )
@@ -353,11 +284,14 @@ def create_card(column_id: int) -> ResponseReturnValue:
         column=column,
         title=title,
         description_markdown=description,
+        priority=priority,
+        assignee_text=assignee,
+        due_at=due_at,
         position=position + POSITION_GAP,
     )
     db.session.add(card)
     db.session.commit()
-    flash("Card criado.", "success")
+    flash("Card created.", "success")
     return redirect(url_for("main.show_board", board_id=column.board_id), code=303)
 
 
@@ -366,21 +300,40 @@ def update_card(card_id: int) -> ResponseReturnValue:
     card = get_card_or_404(card_id)
     title = valid_text(request.form.get("title", ""), 200)
     description = request.form.get("description", "").strip()
-    if title is None or len(description) > 10_000:
+    priority = request.form.get("priority", "medium").strip()
+    assignee = request.form.get("assignee_text", "").strip() or None
+    due_at_str = request.form.get("due_at", "").strip()
+    due_at = None
+    if due_at_str:
+        from datetime import UTC, datetime
+
+        try:
+            due_at = datetime.strptime(due_at_str, "%Y-%m-%dT%H:%M").replace(tzinfo=UTC)
+        except ValueError:
+            due_at = None
+    if (
+        title is None
+        or len(description) > 10_000
+        or priority not in {"low", "medium", "high"}
+    ):
         return render_board(
             card.board,
             status=422,
             errors={
                 "card": (
-                    "Informe um título válido e descrição de até 10.000 caracteres."
+                    "Enter a valid title, a description of up to 10,000 characters, "
+                    "and a valid priority."
                 )
             },
         )
 
     card.title = title
     card.description_markdown = description
+    card.priority = priority
+    card.assignee_text = assignee
+    card.due_at = due_at
     db.session.commit()
-    flash("Card atualizado.", "success")
+    flash("Card updated.", "success")
     return redirect(url_for("main.show_board", board_id=card.board_id), code=303)
 
 
@@ -389,7 +342,7 @@ def archive_card(card_id: int) -> ResponseReturnValue:
     card = get_card_or_404(card_id)
     card.archived_at = current_time()
     db.session.commit()
-    flash("Card arquivado.", "success")
+    flash("Card archived.", "success")
     return redirect(url_for("main.show_board", board_id=card.board_id), code=303)
 
 
@@ -398,7 +351,7 @@ def restore_card(card_id: int) -> ResponseReturnValue:
     card = get_card_or_404(card_id)
     card.archived_at = None
     db.session.commit()
-    flash("Card restaurado.", "success")
+    flash("Card restored.", "success")
     return redirect(url_for("main.show_board", board_id=card.board_id), code=303)
 
 
@@ -406,7 +359,7 @@ def restore_card(card_id: int) -> ResponseReturnValue:
 def move_card(card_id: int) -> ResponseReturnValue:
     card = get_card_or_404(card_id)
     if card.archived_at is not None:
-        message = "Cards arquivados não podem ser movidos."
+        message = "Archived cards cannot be moved."
         if request.is_json:
             return jsonify(error=message), 422
         flash(message, "error")
@@ -416,7 +369,7 @@ def move_card(card_id: int) -> ResponseReturnValue:
 
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
-        return jsonify(error="Corpo JSON inválido."), 400
+        return jsonify(error="Invalid JSON body."), 400
 
     target_id = payload.get("target_column_id")
     target_index = payload.get("target_index")
@@ -430,14 +383,16 @@ def move_card(card_id: int) -> ResponseReturnValue:
         or not valid_card_ids(expected_source)
         or not valid_card_ids(expected_target)
     ):
-        return jsonify(error="Dados de movimentação inválidos."), 422
+        return jsonify(error="Invalid movement data."), 422
 
     target = next(
         (column for column in card.board.columns if column.id == target_id),
         None,
     )
     if target is None:
-        return jsonify(error="A coluna de destino não pertence a este quadro."), 422
+        return jsonify(
+            error="The destination column does not belong to this board."
+        ), 422
 
     source_cards = active_cards(card.column_id)
     target_cards = (
@@ -450,11 +405,11 @@ def move_card(card_id: int) -> ResponseReturnValue:
         or source_ids != expected_source
         or target_ids != expected_target
     ):
-        return jsonify(error="O quadro mudou. Atualize e tente novamente."), 409
+        return jsonify(error="The board changed. Refresh and try again."), 409
 
     available_positions = len(target_cards) - (1 if target.id == card.column_id else 0)
     if not 0 <= target_index <= available_positions:
-        return jsonify(error="A posição solicitada é inválida."), 422
+        return jsonify(error="The requested position is invalid."), 422
 
     try:
         source_after, target_after = move_card_to_index(
@@ -466,11 +421,11 @@ def move_card(card_id: int) -> ResponseReturnValue:
     except SQLAlchemyError:
         db.session.rollback()
         current_app.logger.exception("Failed to persist card movement")
-        return jsonify(error="Não foi possível salvar a nova posição do card."), 500
+        return jsonify(error="Could not save the card's new position."), 500
 
     return (
         jsonify(
-            message="Card movido.",
+            message="Card moved.",
             source_count=len(source_after),
             target_count=len(target_after),
         ),

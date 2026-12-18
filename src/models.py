@@ -101,3 +101,13 @@ class Card(db.Model):
     )
     board: Mapped[Board] = relationship(back_populates="cards")
     column: Mapped[BoardColumn] = relationship(back_populates="cards")
+
+    @property
+    def is_overdue(self) -> bool:
+        """Return True if the card is overdue and not archived."""
+        if self.due_at is None or self.archived_at is not None:
+            return False
+        due = self.due_at
+        if due.tzinfo is None:
+            due = due.replace(tzinfo=UTC)
+        return datetime.now(UTC) > due

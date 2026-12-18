@@ -8,9 +8,48 @@ from src.config import Config
 from src.db import db
 from src.models import Board, BoardColumn, Card
 from src.routes import DEFAULT_COLUMNS, POSITION_GAP, register_routes
+from src.utils import render_markdown
 
 migrate = Migrate()
 csrf = CSRFProtect()
+
+BOARD_NAME = "Main board"
+
+
+def _ensure_board() -> Board:
+    """Return the single board, creating it with default columns if missing."""
+    board = db.session.scalar(select(Board))
+    if board is None:
+        board = Board(name=BOARD_NAME)
+        board.columns = [
+            BoardColumn(name=name, position=(index + 1) * POSITION_GAP)
+            for index, name in enumerate(DEFAULT_COLUMNS)
+        ]
+        db.session.add(board)
+        db.session.commit()
+    if not board.cards:
+        board.cards = [
+            Card(
+                title="Define goals",
+                description_markdown="List the expected outcomes for this project.",
+                column=board.columns[0],
+                position=POSITION_GAP,
+            ),
+            Card(
+                title="Prepare the first delivery",
+                description_markdown="Organize the tasks needed to get started.",
+                column=board.columns[1],
+                position=POSITION_GAP,
+            ),
+            Card(
+                title="Review the board",
+                description_markdown="Adjust the columns to match the workflow.",
+                column=board.columns[2],
+                position=POSITION_GAP,
+            ),
+        ]
+        db.session.commit()
+    return board
 
 
 def create_app(config_object: type[Config] | None = None) -> Flask:
@@ -34,40 +73,11 @@ def create_app(config_object: type[Config] | None = None) -> Flask:
 
     @app.cli.command("seed")
     def seed() -> None:
-        existing = db.session.scalar(
-            select(Board).where(Board.name == "Projeto de exemplo")
-        )
-        if existing is not None:
-            print("Dados de exemplo já existem.")
-            return
+        with app.app_context():
+            _ensure_board()
+        print("Main board ready.")
 
-        board = Board(name="Projeto de exemplo")
-        board.columns = [
-            BoardColumn(name=name, position=(index + 1) * POSITION_GAP)
-            for index, name in enumerate(DEFAULT_COLUMNS)
-        ]
-        board.cards = [
-            Card(
-                title="Definir objetivos",
-                description_markdown="Liste os resultados esperados para este projeto.",
-                column=board.columns[0],
-                position=POSITION_GAP,
-            ),
-            Card(
-                title="Preparar primeira entrega",
-                description_markdown="Organize as tarefas para começar.",
-                column=board.columns[1],
-                position=POSITION_GAP,
-            ),
-            Card(
-                title="Revisar o quadro",
-                description_markdown="Ajuste as colunas conforme o fluxo de trabalho.",
-                column=board.columns[2],
-                position=POSITION_GAP,
-            ),
-        ]
-        db.session.add(board)
-        db.session.commit()
-        print("Quadro de exemplo criado.")
+    app.jinja_env.filters["render_markdown"] = render_markdown
+    app.jinja_env.globals["getattr"] = getattr
 
     return app
