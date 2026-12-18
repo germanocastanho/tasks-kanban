@@ -9,13 +9,13 @@
 
   if (!lists.length || !csrfToken) {
     status.textContent =
-      "A movimentação por arraste não foi inicializada. Use os controles de teclado.";
+      "Drag-and-drop movement was not initialized. Use the keyboard controls.";
     return;
   }
 
   if (!window.Sortable) {
     status.textContent =
-      "O recurso de arraste não foi carregado. Use os controles de teclado.";
+      "Drag-and-drop support did not load. Use the keyboard controls.";
     return;
   }
 
@@ -69,7 +69,7 @@
     for (const sortable of sortables) {
       sortable.option("disabled", true);
     }
-    status.textContent = "Salvando a nova posição…";
+    status.textContent = "Saving the new position…";
 
     try {
       const response = await fetch(card.dataset.moveUrl, {
@@ -83,17 +83,17 @@
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(result.error || "Não foi possível mover o card.");
+        throw new Error(result.error || "Could not move the card.");
       }
 
       updateCounts();
-      status.textContent = result.message || "Card movido.";
+      status.textContent = result.message || "Card moved.";
     } catch (error) {
       restoreSnapshot(snapshot);
       status.textContent =
         error instanceof Error
-          ? `${error.message} A posição anterior foi restaurada.`
-          : "Falha ao mover o card. A posição anterior foi restaurada.";
+          ? `${error.message} The previous position was restored.`
+          : "Could not move the card. The previous position was restored.";
     } finally {
       for (const sortable of sortables) {
         sortable.option("disabled", false);
@@ -128,7 +128,7 @@
               ]),
             ),
           };
-          status.textContent = "Movendo card.";
+          status.textContent = "Moving card.";
         },
         onEnd: persistMove,
       }),
