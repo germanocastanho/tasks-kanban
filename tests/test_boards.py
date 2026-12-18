@@ -8,11 +8,11 @@ def test_board_has_default_columns(client, app) -> None:
     response = client.get("/boards/1")
 
     assert response.status_code == 200
-    assert b"Main board" in response.data
+    assert b"Backlog" in response.data
     with app.app_context():
         board = db.session.scalar(select(Board))
         assert board is not None
-        assert board.name == "Main board"
+        assert board.name == "Backlog"
         assert [column.name for column in board.columns] == [
             "To Do",
             "In Progress",

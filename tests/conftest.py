@@ -25,7 +25,7 @@ def _ensure_board() -> None:
 
     board = db.session.scalar(select(Board))
     if board is None:
-        board = Board(name="Main board")
+        board = Board(name="Backlog")
         board.columns = [
             BoardColumn(name=name, position=(index + 1) * POSITION_GAP)
             for index, name in enumerate(DEFAULT_COLUMNS)

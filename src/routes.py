@@ -27,7 +27,7 @@ def get_board() -> Board:
     """Return the single board, creating it with default columns if missing."""
     board = db.session.scalar(select(Board))
     if board is None:
-        board = Board(name="Main board")
+        board = Board(name="Backlog")
         board.columns = [
             BoardColumn(name=name, position=(index + 1) * POSITION_GAP)
             for index, name in enumerate(DEFAULT_COLUMNS)
@@ -161,12 +161,14 @@ def move_card_from_form(card: Card) -> ResponseReturnValue:
 
 @main.get("/")
 def home() -> ResponseReturnValue:
-    return redirect(url_for("main.show_board"))
+    board = get_board()
+    return redirect(url_for("main.show_board", board_id=board.id), code=303)
 
 
 @main.get("/boards")
 def list_boards() -> ResponseReturnValue:
-    return redirect(url_for("main.show_board"))
+    board = get_board()
+    return redirect(url_for("main.show_board", board_id=board.id), code=303)
 
 
 @main.get("/boards/<int:board_id>")

@@ -13,7 +13,7 @@ from src.utils import render_markdown
 migrate = Migrate()
 csrf = CSRFProtect()
 
-BOARD_NAME = "Main board"
+BOARD_NAME = "Backlog"
 
 
 def _ensure_board() -> Board:
@@ -75,7 +75,7 @@ def create_app(config_object: type[Config] | None = None) -> Flask:
     def seed() -> None:
         with app.app_context():
             _ensure_board()
-        print("Main board ready.")
+        print("Backlog ready.")
 
     app.jinja_env.filters["render_markdown"] = render_markdown
     app.jinja_env.globals["getattr"] = getattr
