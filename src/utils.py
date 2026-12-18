@@ -1,11 +1,14 @@
-"""Safe content rendering utilities."""
+"""
+Copyleft 2026, Germano Castanho
+Licensed under the GNU GPL v3.0
+"""
 
 from __future__ import annotations
 
 import bleach
 import markdown
 
-# HTML tags allowed when rendering card description markdown.
+# HTML tags allowed
 _ALLOWED_TAGS = [
     "a",
     "abbr",
@@ -36,7 +39,7 @@ _ALLOWED_TAGS = [
     "ul",
 ]
 
-# Allowed attributes by tag (key: tag, value: attribute names).
+# Allowed attributes by tag
 _ALLOWED_ATTRS = {
     "*": ["class", "id"],
     "a": ["href", "title"],
@@ -48,11 +51,8 @@ _ALLOWED_PROTOCOLS = ["http", "https", "mailto"]
 
 
 def render_markdown(text: str) -> str:
-    """Convert Markdown to safe HTML, removing dangerous scripts and styles.
+    """Converts plain Markdown text into safe HTML by rendering the Markdown, sanitizing the output to allow only a restricted set of tags, attributes, and protocols, and linkifying bare URLs to prevent XSS."""
 
-    Use ``bleach`` to sanitize ``markdown`` output and prevent XSS from
-    tags such as ``<script>``, ``on*`` attributes, and unsafe ``href``/``src`` schemes.
-    """
     html = markdown.markdown(text or "", extensions=[])
     clean = bleach.clean(
         html,

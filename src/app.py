@@ -1,3 +1,8 @@
+"""
+Copyleft 2026, Germano Castanho
+Licensed under the GNU GPL v3.0
+"""
+
 from flask import Flask
 from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFProtect
@@ -17,7 +22,8 @@ BOARD_NAME = "Backlog"
 
 
 def _ensure_board() -> Board:
-    """Return the single board, creating it with default columns if missing."""
+    """Returns the single board of the application, creating it with the default columns and seed cards when no board exists yet. Ensures there is always exactly one board available for the Kanban interface."""
+
     board = db.session.scalar(select(Board))
     if board is None:
         board = Board(name=BOARD_NAME)
@@ -53,6 +59,8 @@ def _ensure_board() -> Board:
 
 
 def create_app(config_object: type[Config] | None = None) -> Flask:
+    """Builds and configures the Flask application instance, initializing the database, migration engine, CSRF protection, route registration, Jinja filters, and the health check endpoint. Accepts an optional configuration class to override defaults."""
+
     app = Flask(__name__, template_folder="../templates", static_folder="../static")
     app.config.from_object(config_object or Config)
 
@@ -63,6 +71,8 @@ def create_app(config_object: type[Config] | None = None) -> Flask:
 
     @app.get("/health")
     def health() -> tuple[dict[str, str], int]:
+        """Performs a lightweight database connectivity check by executing a simple query and returns a JSON status indicating whether the database is reachable or unavailable."""
+
         try:
             db.session.execute(text("SELECT 1"))
         except SQLAlchemyError:
@@ -73,6 +83,8 @@ def create_app(config_object: type[Config] | None = None) -> Flask:
 
     @app.cli.command("seed")
     def seed() -> None:
+        """Registers a CLI command that guarantees the main board exists by calling the board creation logic, printing a confirmation message once the board is ready."""
+
         with app.app_context():
             _ensure_board()
         print("Backlog ready.")

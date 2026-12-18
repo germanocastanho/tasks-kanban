@@ -1,3 +1,8 @@
+"""
+Copyleft 2026, Germano Castanho
+Licensed under the GNU GPL v3.0
+"""
+
 from __future__ import annotations
 
 from datetime import UTC, datetime
@@ -9,10 +14,14 @@ from src.db import db
 
 
 def current_time() -> datetime:
+    """Returns the current datetime in UTC, used as the default creation and update timestamp for all model records."""
+
     return datetime.now(UTC)
 
 
 class Board(db.Model):
+    """Represents the single Kanban board that contains all columns and cards, tracking creation and update timestamps and managing cascading relationships with its contents."""
+
     __tablename__ = "boards"
 
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -38,6 +47,8 @@ class Board(db.Model):
 
 
 class BoardColumn(db.Model):
+    """Represents a column within a board, identified by name, position, optional WIP limit, and timestamps, holding the cards assigned to that column in ordered fashion."""
+
     __tablename__ = "columns"
     __table_args__ = (Index("ix_columns_board_position", "board_id", "position"),)
 
@@ -66,20 +77,32 @@ class BoardColumn(db.Model):
 
 
 class Card(db.Model):
+    """Represents a task card with title, markdown description, priority, assignee, optional due date, position, archive state, and timestamps, belonging to a specific board and column."""
+
     __tablename__ = "cards"
     __table_args__ = (
         Index(
-            "ix_cards_column_archived_position", "column_id", "archived_at", "position"
+            "ix_cards_column_archived_position",
+            "column_id",
+            "archived_at",
+            "position",
         ),
-        Index("ix_cards_board_archived_due", "board_id", "archived_at", "due_at"),
+        Index(
+            "ix_cards_board_archived_due",
+            "board_id",
+            "archived_at",
+            "due_at",
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     board_id: Mapped[int] = mapped_column(
-        ForeignKey("boards.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("boards.id", ondelete="CASCADE"),
+        nullable=False,
     )
     column_id: Mapped[int] = mapped_column(
-        ForeignKey("columns.id", ondelete="CASCADE"), nullable=False
+        ForeignKey("columns.id", ondelete="CASCADE"),
+        nullable=False,
     )
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     description_markdown: Mapped[str] = mapped_column(Text, nullable=False, default="")
@@ -88,10 +111,13 @@ class Card(db.Model):
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     position: Mapped[int] = mapped_column(nullable=False, default=1024)
     archived_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
+        DateTime(timezone=True),
+        nullable=True,
     )
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=current_time, nullable=False
+        DateTime(timezone=True),
+        default=current_time,
+        nullable=False,
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -104,7 +130,8 @@ class Card(db.Model):
 
     @property
     def is_overdue(self) -> bool:
-        """Return True if the card is overdue and not archived."""
+        """Returns True when the card has a due date in the past and has not been archived, otherwise False."""
+
         if self.due_at is None or self.archived_at is not None:
             return False
         due = self.due_at

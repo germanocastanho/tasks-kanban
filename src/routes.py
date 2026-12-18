@@ -1,3 +1,8 @@
+"""
+Copyleft 2026, Germano Castanho
+Licensed under the GNU GPL v3.0
+"""
+
 from flask import (
     Blueprint,
     Flask,
@@ -24,7 +29,8 @@ POSITION_GAP = 1024
 
 
 def get_board() -> Board:
-    """Return the single board, creating it with default columns if missing."""
+    """Returns the single board of the application, creating it with the default columns when no board exists, ensuring the board is always available for rendering and manipulation."""
+
     board = db.session.scalar(select(Board))
     if board is None:
         board = Board(name="Backlog")
@@ -38,6 +44,8 @@ def get_board() -> Board:
 
 
 def get_column_or_404(column_id: int) -> BoardColumn:
+    """Retrieves a board column by its primary key, raising a 404 HTTP error when no column matches the given identifier."""
+
     column = db.session.get(BoardColumn, column_id)
     if column is None:
         abort(404)
@@ -45,6 +53,8 @@ def get_column_or_404(column_id: int) -> BoardColumn:
 
 
 def get_card_or_404(card_id: int) -> Card:
+    """Retrieves a card by its primary key, raising a 404 HTTP error when no card matches the given identifier."""
+
     card = db.session.get(Card, card_id)
     if card is None:
         abort(404)
@@ -56,6 +66,8 @@ def render_board(
     status: int = 200,
     errors: dict[str, str] | None = None,
 ) -> tuple[str, int]:
+    """Renders the board HTML template with the provided board object, optional HTTP status code, and optional validation error dictionary for display to the user."""
+
     return (
         render_template("board.html", board=board, errors=errors or {}),
         status,
@@ -63,6 +75,8 @@ def render_board(
 
 
 def valid_text(value: str, max_length: int) -> str | None:
+    """Strips leading and trailing whitespace from a string and returns it only if non-empty and within the maximum allowed length, otherwise returns None to indicate invalid input."""
+
     value = value.strip()
     if not value or len(value) > max_length:
         return None
@@ -70,6 +84,8 @@ def valid_text(value: str, max_length: int) -> str | None:
 
 
 def active_cards(column_id: int) -> list[Card]:
+    """Returns the list of non-archived cards for a given column, ordered by position and then by id, ready for display or movement operations."""
+
     return list(
         db.session.scalars(
             select(Card)
@@ -80,12 +96,16 @@ def active_cards(column_id: int) -> list[Card]:
 
 
 def valid_card_ids(value: object) -> bool:
+    """Validates that a value is a list of integers where none of the elements are booleans, used to check movement payload integrity."""
+
     return isinstance(value, list) and all(
         isinstance(card_id, int) and not isinstance(card_id, bool) for card_id in value
     )
 
 
 def set_card_position(cards: list[Card], index: int) -> None:
+    """Assigns a position value to a card at a given index within an ordered list, using integer gaps when space allows or reindexing the entire list when positions become contiguous."""
+
     lower = cards[index - 1].position if index > 0 else 0
     upper = (
         cards[index + 1].position
@@ -106,6 +126,8 @@ def move_card_to_index(
     target: BoardColumn,
     target_index: int,
 ) -> tuple[list[Card], list[Card]]:
+    """Moves a card to a target index within a destination column, updating its column assignment and recalculating positions for affected cards in both source and destination lists."""
+
     source_id = card.column_id
     source_cards = active_cards(source_id)
 
@@ -126,6 +148,8 @@ def move_card_to_index(
 
 
 def move_card_from_form(card: Card) -> ResponseReturnValue:
+    """Processes form-submitted card movement requests, supporting up, down, and cross-column directions, validating the target index, and flashing a result message."""
+
     board = card.board
     source_cards = active_cards(card.column_id)
     direction = request.form.get("direction")
@@ -161,12 +185,16 @@ def move_card_from_form(card: Card) -> ResponseReturnValue:
 
 @main.get("/")
 def home() -> ResponseReturnValue:
+    """Redirects the root path to the single board view, ensuring users always land on the Kanban board."""
+
     board = get_board()
     return redirect(url_for("main.show_board", board_id=board.id), code=303)
 
 
 @main.get("/boards")
 def list_boards() -> ResponseReturnValue:
+    """Redirects the boards list path to the single board view, maintaining the one-board-only application constraint."""
+
     board = get_board()
     return redirect(url_for("main.show_board", board_id=board.id), code=303)
 
@@ -174,6 +202,8 @@ def list_boards() -> ResponseReturnValue:
 @main.get("/boards/<int:board_id>")
 @main.get("/boards/<int:board_id>/cards")
 def show_board(board_id: int) -> ResponseReturnValue:
+    """Renders the board page with optional query filters for text search, assignee, priority, and overdue status, annotating columns with filtered card lists for the template."""
+
     board = db.session.get(Board, board_id)
     if board is None:
         board = get_board()
@@ -210,6 +240,8 @@ def show_board(board_id: int) -> ResponseReturnValue:
 
 @main.post("/columns/<int:column_id>/update")
 def update_column(column_id: int) -> ResponseReturnValue:
+    """Handles column rename requests by validating the new name against length constraints and persisting the change, returning a validation error when the name is invalid."""
+
     column = get_column_or_404(column_id)
     name = valid_text(request.form.get("name", ""), 80)
     if name is None:
@@ -227,6 +259,8 @@ def update_column(column_id: int) -> ResponseReturnValue:
 
 @main.post("/columns/<int:column_id>/move")
 def move_column(column_id: int) -> ResponseReturnValue:
+    """Swaps the position of a column with its adjacent neighbor in the requested direction, returning a validation error when the column is already at the boundary."""
+
     column = get_column_or_404(column_id)
     direction = request.form.get("direction")
     columns = column.board.columns
@@ -250,6 +284,8 @@ def move_column(column_id: int) -> ResponseReturnValue:
 
 @main.post("/columns/<int:column_id>/cards")
 def create_card(column_id: int) -> ResponseReturnValue:
+    """Creates a new card in the specified column after validating the title, description length, priority value, and optional due date format, flashing a success message on completion."""
+
     column = get_column_or_404(column_id)
     title = valid_text(request.form.get("title", ""), 200)
     description = request.form.get("description", "").strip()
@@ -299,6 +335,8 @@ def create_card(column_id: int) -> ResponseReturnValue:
 
 @main.post("/cards/<int:card_id>/update")
 def update_card(card_id: int) -> ResponseReturnValue:
+    """Updates an existing card's title, description, priority, assignee, and due date after validating all inputs, returning a validation error when any field is invalid."""
+
     card = get_card_or_404(card_id)
     title = valid_text(request.form.get("title", ""), 200)
     description = request.form.get("description", "").strip()
@@ -341,6 +379,8 @@ def update_card(card_id: int) -> ResponseReturnValue:
 
 @main.post("/cards/<int:card_id>/archive")
 def archive_card(card_id: int) -> ResponseReturnValue:
+    """Marks a card as archived by setting its archived timestamp to the current time, removing it from active board views while preserving its data."""
+
     card = get_card_or_404(card_id)
     card.archived_at = current_time()
     db.session.commit()
@@ -350,6 +390,8 @@ def archive_card(card_id: int) -> ResponseReturnValue:
 
 @main.post("/cards/<int:card_id>/restore")
 def restore_card(card_id: int) -> ResponseReturnValue:
+    """Clears a card's archived timestamp, returning it to active state and making it visible again on the board."""
+
     card = get_card_or_404(card_id)
     card.archived_at = None
     db.session.commit()
@@ -359,6 +401,8 @@ def restore_card(card_id: int) -> ResponseReturnValue:
 
 @main.post("/cards/<int:card_id>/move")
 def move_card(card_id: int) -> ResponseReturnValue:
+    """Handles card movement requests submitted either as JSON for drag-and-drop operations or as form posts for keyboard controls, validating movement data, detecting stale board states, and persisting the new position."""
+
     card = get_card_or_404(card_id)
     if card.archived_at is not None:
         message = "Archived cards cannot be moved."
@@ -436,4 +480,6 @@ def move_card(card_id: int) -> ResponseReturnValue:
 
 
 def register_routes(app: Flask) -> None:
+    """Registers the main application blueprint containing all Kanban routes with the Flask application instance."""
+
     app.register_blueprint(main)
