@@ -3,63 +3,33 @@
 {% block title %}{{ board.name }} · Tasks Kanban{% endblock %}
 
 {% block content %}
-  <nav class="breadcrumbs" aria-label="Navegação estrutural">
-    <a href="{{ url_for('main.list_boards') }}">Quadros</a>
-    <span aria-hidden="true">/</span>
-    <span aria-current="page">{{ board.name }}</span>
-  </nav>
-
   <section class="board-heading">
     <div class="board-title-area">
-      <p class="eyebrow">Quadro</p>
-      <form class="board-name-form" method="post"
-            action="{{ url_for('main.update_board', board_id=board.id) }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label class="sr-only" for="board-title">Nome do quadro</label>
-        <input id="board-title" name="name" value="{{ board.name }}" maxlength="120" required>
-        <button class="button button-secondary" type="submit">Salvar nome</button>
-      </form>
-      {% if errors.get("board_name") %}
-        <p class="field-error" role="alert">{{ errors["board_name"] }}</p>
-      {% endif %}
+      <p class="eyebrow">Board</p>
+      <h1>{{ board.name }}</h1>
     </div>
-    <form method="post" action="{{ url_for('main.delete_board', board_id=board.id) }}"
-          onsubmit="return confirm('Excluir este quadro e todos os seus cards?')">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="button button-danger" type="submit">Excluir quadro</button>
-    </form>
   </section>
 
-  <section class="panel add-column-panel" aria-labelledby="add-column-title">
-    <h2 id="add-column-title">Adicionar coluna</h2>
-    <form class="inline-form" method="post"
-          action="{{ url_for('main.create_column', board_id=board.id) }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label class="sr-only" for="new-column-name">Nome da coluna</label>
-      <input id="new-column-name" name="name" maxlength="80" required
-             placeholder="Ex.: Em revisão">
-      <button class="button button-primary" type="submit">Adicionar</button>
-    </form>
-    {% if errors.get("column_name") %}
-      <p class="field-error" role="alert">{{ errors["column_name"] }}</p>
-    {% endif %}
-    {% if errors.get("column_order") %}
-      <p class="field-error" role="alert">{{ errors["column_order"] }}</p>
-    {% endif %}
-    {% if errors.get("column_delete") %}
-      <p class="field-error" role="alert">{{ errors["column_delete"] }}</p>
-    {% endif %}
-    {% if errors.get("card") %}
-      <p class="field-error" role="alert">{{ errors["card"] }}</p>
-    {% endif %}
-  </section>
+  {% if errors.get("column_name") or errors.get("column_order") or errors.get("card") %}
+    <div class="board-errors" aria-live="polite">
+      {% if errors.get("column_name") %}
+        <p class="field-error" role="alert">{{ errors["column_name"] }}</p>
+      {% endif %}
+      {% if errors.get("column_order") %}
+        <p class="field-error" role="alert">{{ errors["column_order"] }}</p>
+      {% endif %}
+      {% if errors.get("card") %}
+        <p class="field-error" role="alert">{{ errors["card"] }}</p>
+      {% endif %}
+    </div>
+  {% endif %}
 
   <p id="card-move-status" class="move-status" role="status"
      aria-live="polite" aria-atomic="true"></p>
 
-  <section class="kanban-board" aria-label="Colunas do quadro">
+  <section class="kanban-board" aria-label="Board columns">
     {% for column in board.columns %}
-      {% set active_cards = column.cards|rejectattr("archived_at")|list %}
+      {% set active_cards = getattr(column, '_filtered_cards', column.cards|rejectattr("archived_at")|list) %}
       <article class="kanban-column">
         <header class="column-header">
           <div class="column-title-row">
@@ -69,15 +39,22 @@
                   aria-label="{{ active_cards|length }} cards">
               {{ active_cards|length }}
             </span>
+            {% if column.wip_limit and active_cards|length >= column.wip_limit %}
+              <span class="badge badge-wip" title="WIP limit exceeded">WIP exceeded</span>
+            {% elif column.wip_limit %}
+              <span class="badge badge-wip" title="WIP limit: {{ column.wip_limit }}">
+                {{ active_cards|length }}/{{ column.wip_limit }}
+              </span>
+            {% endif %}
           </div>
           <div class="column-controls">
             <form method="post" action="{{ url_for('main.move_column', column_id=column.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <button class="icon-button" name="direction" value="up" type="submit"
-                      aria-label="Mover {{ column.name }} para a esquerda"
+                      aria-label="Move {{ column.name }} to the left"
                       {% if loop.first %}disabled{% endif %}>←</button>
               <button class="icon-button" name="direction" value="down" type="submit"
-                      aria-label="Mover {{ column.name }} para a direita"
+                      aria-label="Move {{ column.name }} to the right"
                       {% if loop.last %}disabled{% endif %}>→</button>
             </form>
           </div>
@@ -86,52 +63,80 @@
         <form class="column-rename-form" method="post"
               action="{{ url_for('main.update_column', column_id=column.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <label class="sr-only" for="column-{{ column.id }}-name">Renomear coluna</label>
+          <label class="sr-only" for="column-{{ column.id }}-name">Rename column</label>
           <input id="column-{{ column.id }}-name" name="name" value="{{ column.name }}"
                  maxlength="80" required>
-          <button class="text-button" type="submit">Renomear</button>
+          <button class="text-button" type="submit">Rename</button>
         </form>
 
         <div class="card-list" data-card-list data-column-id="{{ column.id }}"
-             aria-label="Cards em {{ column.name }}">
+             aria-label="Cards in {{ column.name }}">
           {% for card in active_cards %}
             <article class="task-card" data-card-id="{{ card.id }}"
                      data-move-url="{{ url_for('main.move_card', card_id=card.id) }}">
               <button class="drag-handle" type="button"
-                      aria-label="Arrastar card {{ card.title }}"
-                      title="Arraste para reordenar">⠿</button>
+                      aria-label="Drag card {{ card.title }}"
+                      title="Drag to reorder">⠿</button>
               <form method="post" action="{{ url_for('main.update_card', card_id=card.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <label class="sr-only" for="card-{{ card.id }}-title">Título do card</label>
+                <label class="sr-only" for="card-{{ card.id }}-title">Card title</label>
                 <input id="card-{{ card.id }}-title" name="title" value="{{ card.title }}"
                        maxlength="200" required>
                 <label class="sr-only" for="card-{{ card.id }}-description">
-                  Descrição do card
+                  Card description
                 </label>
                 <textarea id="card-{{ card.id }}-description" name="description"
                           maxlength="10000" rows="3"
-                          placeholder="Descrição">{{ card.description_markdown }}</textarea>
-                <button class="text-button" type="submit">Salvar card</button>
+                          placeholder="Description">{{ card.description_markdown }}</textarea>
+                <div class="description-preview" aria-label="Description preview">
+                  {{ card.description_markdown | render_markdown | safe }}
+                </div>
+                <label class="sr-only" for="card-{{ card.id }}-priority">Priority</label>
+                <select id="card-{{ card.id }}-priority" name="priority">
+                  <option value="medium" {% if card.priority == 'medium' %}selected{% endif %}>Medium</option>
+                  <option value="high" {% if card.priority == 'high' %}selected{% endif %}>High</option>
+                  <option value="low" {% if card.priority == 'low' %}selected{% endif %}>Low</option>
+                </select>
+                <label class="sr-only" for="card-{{ card.id }}-assignee">Assignee</label>
+                <input id="card-{{ card.id }}-assignee" name="assignee_text" maxlength="120"
+                       value="{{ card.assignee_text or '' }}" placeholder="Assignee">
+                <label class="sr-only" for="card-{{ card.id }}-due_at">Due date</label>
+                <input id="card-{{ card.id }}-due_at" name="due_at" type="datetime-local"
+                       value="{{ card.due_at.strftime('%Y-%m-%dT%H:%M') if card.due_at else '' }}">
+                <div class="card-meta" aria-label="Card metadata for {{ card.title }}">
+                  {% if card.priority %}
+                    <span class="badge badge-priority badge-{{ card.priority }}">{{ card.priority|title }}</span>
+                  {% endif %}
+                  {% if card.assignee_text %}
+                    <span class="badge badge-assignee">{{ card.assignee_text }}</span>
+                  {% endif %}
+                  {% if card.due_at %}
+                    <span class="badge badge-due{% if card.is_overdue %} badge-overdue{% endif %}">
+                      {{ card.due_at.strftime('%d/%m/%Y') }}
+                    </span>
+                  {% endif %}
+                </div>
+                <button class="text-button" type="submit">Save card</button>
               </form>
               <form method="post" action="{{ url_for('main.archive_card', card_id=card.id) }}"
-                    onsubmit="return confirm('Arquivar este card?')">
+                    onsubmit="return confirm('Archive this card?')">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button class="text-button text-danger" type="submit">Arquivar</button>
+                <button class="text-button text-danger" type="submit">Archive</button>
               </form>
               <div class="card-keyboard-controls">
                 <form method="post" action="{{ url_for('main.move_card', card_id=card.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <input type="hidden" name="target_column_id" value="{{ column.id }}">
                   <button class="icon-button" name="direction" value="up" type="submit"
-                          aria-label="Mover {{ card.title }} uma posição para cima">↑</button>
+                          aria-label="Move {{ card.title }} up">↑</button>
                   <button class="icon-button" name="direction" value="down" type="submit"
-                          aria-label="Mover {{ card.title }} uma posição para baixo">↓</button>
+                          aria-label="Move {{ card.title }} down">↓</button>
                 </form>
                 <form class="keyboard-move-form" method="post"
                       action="{{ url_for('main.move_card', card_id=card.id) }}">
                   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                   <label class="sr-only" for="card-{{ card.id }}-destination">
-                    Coluna de destino para {{ card.title }}
+                    Destination column for {{ card.title }}
                   </label>
                   <select id="card-{{ card.id }}-destination" name="target_column_id">
                     {% for target in board.columns %}
@@ -141,7 +146,7 @@
                       </option>
                     {% endfor %}
                   </select>
-                  <button class="text-button" type="submit">Mover</button>
+                  <button class="text-button" type="submit">Move</button>
                 </form>
               </div>
             </article>
@@ -151,53 +156,45 @@
         <form class="new-card-form" method="post"
               action="{{ url_for('main.create_card', column_id=column.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <label class="sr-only" for="new-card-{{ column.id }}">Título do novo card</label>
+          <label class="sr-only" for="new-card-{{ column.id }}">New card title</label>
           <input id="new-card-{{ column.id }}" name="title" maxlength="200" required
-                 placeholder="Título do card">
+                 placeholder="Card title">
           <label class="sr-only" for="new-card-description-{{ column.id }}">
-            Descrição do novo card
+            New card description
           </label>
           <textarea id="new-card-description-{{ column.id }}" name="description"
-                    maxlength="10000" rows="2" placeholder="Descrição (opcional)"></textarea>
-          <button class="button button-add" type="submit">＋ Adicionar card</button>
+                    maxlength="10000" rows="2" placeholder="Description (optional)"></textarea>
+          <label class="sr-only" for="new-card-priority-{{ column.id }}">Priority</label>
+          <select id="new-card-priority-{{ column.id }}" name="priority">
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="low">Low</option>
+          </select>
+          <label class="sr-only" for="new-card-assignee-{{ column.id }}">Assignee</label>
+          <input id="new-card-assignee-{{ column.id }}" name="assignee_text" maxlength="120"
+                 placeholder="Assignee">
+          <label class="sr-only" for="new-card-due-{{ column.id }}">Due date</label>
+          <input id="new-card-due-{{ column.id }}" name="due_at" type="datetime-local">
+          <button class="button button-add" type="submit">＋ Add card</button>
         </form>
 
-        <details class="column-delete">
-          <summary>Excluir coluna</summary>
-          <form method="post" action="{{ url_for('main.delete_column', column_id=column.id) }}"
-                onsubmit="return confirm('Excluir esta coluna? Os cards serão movidos para a coluna escolhida.')">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            {% if column.cards %}
-              <label for="target-{{ column.id }}">Mover os cards para</label>
-              <select id="target-{{ column.id }}" name="target_column_id" required>
-                <option value="">Escolha uma coluna</option>
-                {% for target in board.columns if target.id != column.id %}
-                  <option value="{{ target.id }}">{{ target.name }}</option>
-                {% endfor %}
-              </select>
-            {% endif %}
-            <button class="button button-danger button-small" type="submit">
-              Confirmar exclusão
-            </button>
-          </form>
-        </details>
       </article>
     {% else %}
-      <p class="empty-state">Este quadro ainda não tem colunas.</p>
+      <p class="empty-state">This board does not have columns yet.</p>
     {% endfor %}
   </section>
 
   {% set archived_cards = board.cards|selectattr("archived_at")|list %}
   {% if archived_cards %}
     <details class="archived-section">
-      <summary>Cards arquivados ({{ archived_cards|length }})</summary>
+      <summary>Archived cards ({{ archived_cards|length }})</summary>
       <div class="archived-list">
         {% for card in archived_cards %}
           <article class="archived-card">
             <span>{{ card.title }}</span>
             <form method="post" action="{{ url_for('main.restore_card', card_id=card.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <button class="text-button" type="submit">Restaurar</button>
+              <button class="text-button" type="submit">Restore</button>
             </form>
           </article>
         {% endfor %}
