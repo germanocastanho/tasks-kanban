@@ -5,7 +5,6 @@ from src.models import Board, Card
 
 
 def create_board_with_cards(client, app) -> tuple[int, int, list[int]]:
-    client.post("/boards", data={"name": "Movimentação"})
     with app.app_context():
         board = db.session.scalar(select(Board))
         assert board is not None

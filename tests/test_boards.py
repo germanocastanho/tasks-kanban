@@ -1,64 +1,43 @@
 from sqlalchemy import select
 
 from src.db import db
-from src.models import Board, BoardColumn, Card
+from src.models import Board, BoardColumn
 
 
-def test_create_board_includes_default_columns(client, app) -> None:
-    response = client.post(
-        "/boards",
-        data={"name": "Projeto Alpha"},
-        follow_redirects=True,
-    )
+def test_board_has_default_columns(client, app) -> None:
+    response = client.get("/boards/1")
 
     assert response.status_code == 200
-    assert b"Projeto Alpha" in response.data
-    with app.app_context():
-        board = db.session.scalar(select(Board).where(Board.name == "Projeto Alpha"))
-        assert board is not None
-        assert [column.name for column in board.columns] == [
-            "A Fazer",
-            "Em andamento",
-            "Concluído",
-        ]
-
-
-def test_board_name_is_required(client) -> None:
-    response = client.post("/boards", data={"name": "  "})
-
-    assert response.status_code == 422
-    assert b"Informe um nome" in response.data
-
-
-def test_board_can_be_renamed_and_deleted_with_its_contents(
-    client,
-    app,
-) -> None:
-    client.post("/boards", data={"name": "Original"})
-
+    assert b"Main board" in response.data
     with app.app_context():
         board = db.session.scalar(select(Board))
         assert board is not None
-        board_id = board.id
+        assert board.name == "Main board"
+        assert [column.name for column in board.columns] == [
+            "To Do",
+            "In Progress",
+            "Done",
+        ]
+
+
+def test_board_cannot_be_deleted(client) -> None:
+    response = client.post("/boards/1/delete")
+    assert response.status_code == 404
+
+
+def test_column_can_be_renamed(client, app) -> None:
+    with app.app_context():
+        board = db.session.scalar(select(Board))
+        assert board is not None
         column_id = board.columns[0].id
-    client.post(
-        f"/columns/{column_id}/cards",
-        data={"title": "Card relacionado", "description": ""},
-    )
 
     response = client.post(
-        f"/boards/{board_id}/update",
-        data={"name": "Atualizado"},
+        f"/columns/{column_id}/update",
+        data={"name": "Backlog"},
     )
-    assert response.status_code == 303
-
-    response = client.post(f"/boards/{board_id}/delete")
     assert response.status_code == 303
 
     with app.app_context():
-        assert db.session.get(Board, board_id) is None
-        assert db.session.get(BoardColumn, column_id) is None
-        assert (
-            db.session.scalar(select(Card).where(Card.title == "Card relacionado"))
-            is None
-        )
+        column = db.session.get(BoardColumn, column_id)
+        assert column is not None
+        assert column.name == "Backlog"

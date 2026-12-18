@@ -1,7 +1,7 @@
 def test_post_without_csrf_token_is_rejected(app, client) -> None:
     app.config["WTF_CSRF_ENABLED"] = True
 
-    response = client.post("/boards", data={"name": "Sem token"})
+    response = client.post("/columns/1/cards", data={"title": "Sem token"})
 
     assert response.status_code == 400
 
