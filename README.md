@@ -1,4 +1,4 @@
-# Tasks Kanban
+# 📌 Tasks Kanban
 
 **Tasks Kanban** is a local-first web application for organizing tasks on a single
 Kanban board with columns and cards. It is built with Python, Flask, Jinja, and SQLite.
