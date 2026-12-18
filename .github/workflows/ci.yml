@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: production
+      SECRET_KEY: ci-only-secret
+      DATA_DIR: ${{ github.workspace }}/ci-data
+      FLASK_APP: main.py
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv venv && uv pip install -r requirements.txt
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q
+      - name: Migrate an empty database
+        run: |
+          uv run flask db upgrade
+          uv run flask seed
+          uv run python -c "from main import app; assert app.test_client().get('/ready').status_code == 200"

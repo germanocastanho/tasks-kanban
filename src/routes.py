@@ -3,11 +3,13 @@ Copyleft 2026, Germano Castanho
 Licensed under the GNU GPL v3.0
 """
 
+from collections.abc import Mapping
+from datetime import UTC, datetime
+
 from flask import (
     Blueprint,
     Flask,
     abort,
-    current_app,
     flash,
     jsonify,
     redirect,
@@ -17,30 +19,18 @@ from flask import (
 )
 from flask.typing import ResponseReturnValue
 from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
 
+from src.board import POSITION_GAP, ensure_board
 from src.db import db
 from src.models import Board, BoardColumn, Card, current_time
 
 main = Blueprint("main", __name__)
 
-DEFAULT_COLUMNS = ("To Do", "In Progress", "Done")
-POSITION_GAP = 1024
-
-
-def get_board() -> Board:
-    """Returns the single board of the application, creating it with the default columns when no board exists, ensuring the board is always available for rendering and manipulation."""
-
-    board = db.session.scalar(select(Board))
-    if board is None:
-        board = Board(name="Backlog")
-        board.columns = [
-            BoardColumn(name=name, position=(index + 1) * POSITION_GAP)
-            for index, name in enumerate(DEFAULT_COLUMNS)
-        ]
-        db.session.add(board)
-        db.session.commit()
-    return board
+TITLE_MAX = 200
+DESCRIPTION_MAX = 10_000
+ASSIGNEE_MAX = 120
+PRIORITIES = ("low", "medium", "high")
+DUE_FORMAT = "%Y-%m-%dT%H:%M"
 
 
 def get_column_or_404(column_id: int) -> BoardColumn:
@@ -81,6 +71,48 @@ def valid_text(value: str, max_length: int) -> str | None:
     if not value or len(value) > max_length:
         return None
     return value
+
+
+def parse_card_form(form: Mapping[str, str]) -> tuple[dict, dict[str, str]]:
+    """Reads the card fields shared by create and update forms, returning the cleaned values and a dictionary of error messages keyed by field name, empty when every field is valid."""
+
+    errors = {}
+    title = valid_text(form.get("title", ""), TITLE_MAX)
+    if title is None:
+        errors["title"] = f"Enter a valid title with up to {TITLE_MAX} characters."
+
+    description = form.get("description", "").strip()
+    if len(description) > DESCRIPTION_MAX:
+        errors["description"] = (
+            f"Enter a description with up to {DESCRIPTION_MAX:,} characters."
+        )
+
+    priority = form.get("priority", "medium").strip()
+    if priority not in PRIORITIES:
+        errors["priority"] = "Choose a low, medium, or high priority."
+
+    assignee = form.get("assignee_text", "").strip() or None
+    if assignee and len(assignee) > ASSIGNEE_MAX:
+        errors["assignee_text"] = (
+            f"Enter an assignee with up to {ASSIGNEE_MAX} characters."
+        )
+
+    due_text = form.get("due_at", "").strip()
+    due_at = None
+    if due_text:
+        try:
+            due_at = datetime.strptime(due_text, DUE_FORMAT).replace(tzinfo=UTC)
+        except ValueError:
+            errors["due_at"] = "Enter a valid due date and time."
+
+    fields = {
+        "title": title,
+        "description_markdown": description,
+        "priority": priority,
+        "assignee_text": assignee,
+        "due_at": due_at,
+    }
+    return fields, errors
 
 
 def active_cards(column_id: int) -> list[Card]:
@@ -187,7 +219,7 @@ def move_card_from_form(card: Card) -> ResponseReturnValue:
 def home() -> ResponseReturnValue:
     """Redirects the root path to the single board view, ensuring users always land on the Kanban board."""
 
-    board = get_board()
+    board = ensure_board()
     return redirect(url_for("main.show_board", board_id=board.id), code=303)
 
 
@@ -195,7 +227,7 @@ def home() -> ResponseReturnValue:
 def list_boards() -> ResponseReturnValue:
     """Redirects the boards list path to the single board view, maintaining the one-board-only application constraint."""
 
-    board = get_board()
+    board = ensure_board()
     return redirect(url_for("main.show_board", board_id=board.id), code=303)
 
 
@@ -206,7 +238,7 @@ def show_board(board_id: int) -> ResponseReturnValue:
 
     board = db.session.get(Board, board_id)
     if board is None:
-        board = get_board()
+        abort(404)
 
     query = request.args.get("q", "").strip().lower()
     assignee = request.args.get("assignee", "").strip()
@@ -287,45 +319,16 @@ def create_card(column_id: int) -> ResponseReturnValue:
     """Creates a new card in the specified column after validating the title, description length, priority value, and optional due date format, flashing a success message on completion."""
 
     column = get_column_or_404(column_id)
-    title = valid_text(request.form.get("title", ""), 200)
-    description = request.form.get("description", "").strip()
-    priority = request.form.get("priority", "medium").strip()
-    assignee = request.form.get("assignee_text", "").strip() or None
-    due_at_str = request.form.get("due_at", "").strip()
-    due_at = None
-    if due_at_str:
-        from datetime import UTC, datetime
-
-        try:
-            due_at = datetime.strptime(due_at_str, "%Y-%m-%dT%H:%M").replace(tzinfo=UTC)
-        except ValueError:
-            due_at = None
-    if (
-        title is None
-        or len(description) > 10_000
-        or priority not in {"low", "medium", "high"}
-    ):
-        return render_board(
-            column.board,
-            status=422,
-            errors={
-                "card": (
-                    "Enter a valid title, a description of up to 10,000 characters, "
-                    "and a valid priority."
-                )
-            },
-        )
+    fields, errors = parse_card_form(request.form)
+    if errors:
+        return render_board(column.board, status=422, errors=errors)
 
     position = max((card.position for card in column.cards), default=0)
     card = Card(
         board=column.board,
         column=column,
-        title=title,
-        description_markdown=description,
-        priority=priority,
-        assignee_text=assignee,
-        due_at=due_at,
         position=position + POSITION_GAP,
+        **fields,
     )
     db.session.add(card)
     db.session.commit()
@@ -338,40 +341,12 @@ def update_card(card_id: int) -> ResponseReturnValue:
     """Updates an existing card's title, description, priority, assignee, and due date after validating all inputs, returning a validation error when any field is invalid."""
 
     card = get_card_or_404(card_id)
-    title = valid_text(request.form.get("title", ""), 200)
-    description = request.form.get("description", "").strip()
-    priority = request.form.get("priority", "medium").strip()
-    assignee = request.form.get("assignee_text", "").strip() or None
-    due_at_str = request.form.get("due_at", "").strip()
-    due_at = None
-    if due_at_str:
-        from datetime import UTC, datetime
+    fields, errors = parse_card_form(request.form)
+    if errors:
+        return render_board(card.board, status=422, errors=errors)
 
-        try:
-            due_at = datetime.strptime(due_at_str, "%Y-%m-%dT%H:%M").replace(tzinfo=UTC)
-        except ValueError:
-            due_at = None
-    if (
-        title is None
-        or len(description) > 10_000
-        or priority not in {"low", "medium", "high"}
-    ):
-        return render_board(
-            card.board,
-            status=422,
-            errors={
-                "card": (
-                    "Enter a valid title, a description of up to 10,000 characters, "
-                    "and a valid priority."
-                )
-            },
-        )
-
-    card.title = title
-    card.description_markdown = description
-    card.priority = priority
-    card.assignee_text = assignee
-    card.due_at = due_at
+    for name, value in fields.items():
+        setattr(card, name, value)
     db.session.commit()
     flash("Card updated.", "success")
     return redirect(url_for("main.show_board", board_id=card.board_id), code=303)
@@ -457,17 +432,8 @@ def move_card(card_id: int) -> ResponseReturnValue:
     if not 0 <= target_index <= available_positions:
         return jsonify(error="The requested position is invalid."), 422
 
-    try:
-        source_after, target_after = move_card_to_index(
-            card,
-            target,
-            target_index,
-        )
-        db.session.commit()
-    except SQLAlchemyError:
-        db.session.rollback()
-        current_app.logger.exception("Failed to persist card movement")
-        return jsonify(error="Could not save the card's new position."), 500
+    source_after, target_after = move_card_to_index(card, target, target_index)
+    db.session.commit()
 
     return (
         jsonify(

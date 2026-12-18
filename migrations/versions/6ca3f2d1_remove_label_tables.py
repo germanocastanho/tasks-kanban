@@ -45,3 +45,6 @@ def downgrade():
         sa.ForeignKeyConstraint(["label_id"], ["labels.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("card_id", "label_id"),
     )
+    with op.batch_alter_table("card_labels", schema=None) as batch_op:
+        batch_op.create_index("ix_card_labels_card_id", ["card_id"], unique=False)
+        batch_op.create_index("ix_card_labels_label_id", ["label_id"], unique=False)
