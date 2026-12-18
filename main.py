@@ -9,4 +9,5 @@ app = create_app()
 
 
 if __name__ == "__main__":
-    app.run(debug=app.config["DEBUG"])
+    debug = app.config["DEBUG"]
+    app.run(host="127.0.0.1", debug=debug, use_reloader=debug)

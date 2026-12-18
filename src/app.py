@@ -3,91 +3,110 @@ Copyleft 2026, Germano Castanho
 Licensed under the GNU GPL v3.0
 """
 
-from flask import Flask
+from alembic.script import ScriptDirectory
+from flask import Flask, jsonify, request
+from flask.typing import ResponseReturnValue
 from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFProtect
-from sqlalchemy import select, text
+from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.exceptions import HTTPException, InternalServerError
 
-from src.config import Config
-from src.db import db
-from src.models import Board, BoardColumn, Card
-from src.routes import DEFAULT_COLUMNS, POSITION_GAP, register_routes
+from src.backup import backup_database
+from src.board import ensure_board, seed_sample_cards
+from src.config import BASE_DIR, Config, get_config, validate_config
+from src.db import database_file, db
+from src.routes import register_routes
 from src.utils import render_markdown
 
-migrate = Migrate()
+MIGRATIONS_DIR = BASE_DIR / "migrations"
+
+migrate = Migrate(directory=str(MIGRATIONS_DIR))
 csrf = CSRFProtect()
 
-BOARD_NAME = "Backlog"
+
+def register_error_handlers(app: Flask) -> None:
+    """Gives every route the same error contract: JSON bodies for JSON requests, the default error page otherwise, and a rolled-back session after any database failure."""
+
+    @app.errorhandler(HTTPException)
+    def handle_http_error(error: HTTPException) -> ResponseReturnValue:
+        if request.is_json:
+            return jsonify(error=error.description), error.code
+        return error
+
+    @app.errorhandler(SQLAlchemyError)
+    def handle_database_error(error: SQLAlchemyError) -> ResponseReturnValue:
+        db.session.rollback()
+        app.logger.exception("Database operation failed")
+        return handle_http_error(
+            InternalServerError("The change could not be saved. Try again.")
+        )
 
 
-def _ensure_board() -> Board:
-    """Returns the single board of the application, creating it with the default columns and seed cards when no board exists yet. Ensures there is always exactly one board available for the Kanban interface."""
+def register_probes(app: Flask) -> None:
+    """Adds /health, which only says the process answers, and /ready, which also checks that the database is reachable and migrated to the latest revision."""
 
-    board = db.session.scalar(select(Board))
-    if board is None:
-        board = Board(name=BOARD_NAME)
-        board.columns = [
-            BoardColumn(name=name, position=(index + 1) * POSITION_GAP)
-            for index, name in enumerate(DEFAULT_COLUMNS)
-        ]
-        db.session.add(board)
-        db.session.commit()
-    if not board.cards:
-        board.cards = [
-            Card(
-                title="Define goals",
-                description_markdown="List the expected outcomes for this project.",
-                column=board.columns[0],
-                position=POSITION_GAP,
-            ),
-            Card(
-                title="Prepare the first delivery",
-                description_markdown="Organize the tasks needed to get started.",
-                column=board.columns[1],
-                position=POSITION_GAP,
-            ),
-            Card(
-                title="Review the board",
-                description_markdown="Adjust the columns to match the workflow.",
-                column=board.columns[2],
-                position=POSITION_GAP,
-            ),
-        ]
-        db.session.commit()
-    return board
+    head = ScriptDirectory(str(MIGRATIONS_DIR)).get_current_head()
+
+    @app.get("/health")
+    def health() -> tuple[dict[str, str], int]:
+        return {"status": "ok"}, 200
+
+    @app.get("/ready")
+    def ready() -> tuple[dict[str, str], int]:
+        try:
+            revision = db.session.scalar(
+                text("SELECT version_num FROM alembic_version")
+            )
+        except SQLAlchemyError:
+            db.session.rollback()
+            app.logger.exception("Database readiness check failed")
+            return {"status": "error", "database": "unavailable"}, 503
+        if revision != head:
+            return {"status": "error", "database": "outdated"}, 503
+        return {"status": "ok", "database": "ok"}, 200
+
+
+def register_commands(app: Flask) -> None:
+    """Adds the `flask seed` and `flask backup` commands."""
+
+    @app.cli.command("seed")
+    def seed() -> None:
+        """Creates the board when missing and adds sample cards only to a board that never had any. Running it again changes nothing."""
+
+        created = seed_sample_cards(ensure_board())
+        print(f"Backlog ready ({created} sample cards added).")
+
+    @app.cli.command("backup")
+    def backup() -> None:
+        """Writes a consistent copy of the SQLite database to the backups folder next to it, keeping the five newest copies."""
+
+        path = database_file(db.engine.url)
+        if path is None or not path.is_file():
+            print("No database file yet; nothing to back up.")
+            return
+        print(f"Backup written to {backup_database(path, path.parent / 'backups')}")
 
 
 def create_app(config_object: type[Config] | None = None) -> Flask:
-    """Builds and configures the Flask application instance, initializing the database, migration engine, CSRF protection, route registration, Jinja filters, and the health check endpoint. Accepts an optional configuration class to override defaults."""
+    """Builds the Flask application: loads the configuration selected by APP_ENV (or the given class), validates it, wires the extensions, routes, error handlers, probes, and CLI commands, and creates the database folder when needed."""
 
     app = Flask(__name__, template_folder="../templates", static_folder="../static")
-    app.config.from_object(config_object or Config)
+    app.config.from_object(config_object or get_config())
+    validate_config(app.config)
 
     db.init_app(app)
     migrate.init_app(app, db)
     csrf.init_app(app)
     register_routes(app)
+    register_error_handlers(app)
+    register_probes(app)
+    register_commands(app)
 
-    @app.get("/health")
-    def health() -> tuple[dict[str, str], int]:
-        """Performs a lightweight database connectivity check by executing a simple query and returns a JSON status indicating whether the database is reachable or unavailable."""
-
-        try:
-            db.session.execute(text("SELECT 1"))
-        except SQLAlchemyError:
-            app.logger.exception("Database health check failed")
-            return {"status": "error", "database": "unavailable"}, 503
-
-        return {"status": "ok", "database": "ok"}, 200
-
-    @app.cli.command("seed")
-    def seed() -> None:
-        """Registers a CLI command that guarantees the main board exists by calling the board creation logic, printing a confirmation message once the board is ready."""
-
-        with app.app_context():
-            _ensure_board()
-        print("Backlog ready.")
+    with app.app_context():
+        path = database_file(db.engine.url)
+    if path is not None:
+        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     app.jinja_env.filters["render_markdown"] = render_markdown
     app.jinja_env.globals["getattr"] = getattr

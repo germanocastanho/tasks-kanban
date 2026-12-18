@@ -10,17 +10,11 @@
     </div>
   </section>
 
-  {% if errors.get("column_name") or errors.get("column_order") or errors.get("card") %}
+  {% if errors %}
     <div class="board-errors" aria-live="polite">
-      {% if errors.get("column_name") %}
-        <p class="field-error" role="alert">{{ errors["column_name"] }}</p>
-      {% endif %}
-      {% if errors.get("column_order") %}
-        <p class="field-error" role="alert">{{ errors["column_order"] }}</p>
-      {% endif %}
-      {% if errors.get("card") %}
-        <p class="field-error" role="alert">{{ errors["card"] }}</p>
-      {% endif %}
+      {% for message in errors.values() %}
+        <p class="field-error" role="alert">{{ message }}</p>
+      {% endfor %}
     </div>
   {% endif %}
 

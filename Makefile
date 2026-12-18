@@ -1,4 +1,4 @@
-.PHONY: install migrate upgrade seed test lint format run
+.PHONY: install migrate backup upgrade seed test lint check format run
 
 install:
 	uv venv .venv
@@ -7,7 +7,10 @@ install:
 migrate:
 	FLASK_APP=main.py uv run flask db migrate -m "Update database"
 
-upgrade:
+backup:
+	FLASK_APP=main.py uv run flask backup
+
+upgrade: backup
 	FLASK_APP=main.py uv run flask db upgrade
 
 seed:
@@ -19,6 +22,8 @@ test:
 lint:
 	uv run ruff check .
 	uv run ruff format --check .
+
+check: lint test
 
 format:
 	uv run ruff format .
