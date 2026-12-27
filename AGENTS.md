@@ -38,7 +38,7 @@ Don't improve adjacent code, comments, or formatting. Match the existing style. 
 - Avoid astronomic lines, max 88 chars per line
 - Secrets in `.env` — never hardcode them
 - PEP 8 (enforced by ruff); explicit over implicit
-- Refactor every code smells and anti-patterns
+- Refactor code smells and anti-patterns
 - Whenever possible, suggest code improvements
 
 ---
@@ -106,19 +106,19 @@ uv run pytest <path/to/test_file.py>
 
 ```markdown
 project/
-├── .venv/ # never committed
-├── src/ # application modules
-│ ├── **init**.py # package marker
-│ ├── module_a.py # domain module
-│ ├── module_b.py # domain module
-│ └── module_c.py # domain module
-├── .env # secrets — never committed
-├── .gitignore # version control exclusions
-├── AGENTS.md # agent instructions
-├── LICENSE # project license
-├── main.py # entry point
-├── README.md # project documentation
-└── requirements.txt # pinned dependencies
+├── .venv/              # never committed
+├── src/                # application modules
+│   ├── __init__.py     # package marker
+│   ├── module_a.py     # domain module
+│   ├── module_b.py     # domain module
+│   └── module_c.py     # domain module
+├── .env                # secrets — never committed
+├── .gitignore          # version control exclusions
+├── AGENTS.md           # agent instructions
+├── LICENSE             # project license
+├── main.py             # entry point
+├── README.md           # project documentation
+└── requirements.txt    # pinned dependencies
 ```
 
 ---
