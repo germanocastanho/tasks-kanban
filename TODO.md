@@ -8,7 +8,7 @@
 - [x] Fix due dates that expire at the wrong hour outside UTC.
   - Treat `due_at` as local wall-clock time, which is what stored rows already hold.
   - Test the overdue state in a timezone other than UTC.
-- [ ] Fix saves and drags that fail once a page is one hour old.
+- [x] Fix saves and drags that fail once a page is one hour old.
   - Tie CSRF tokens to the session instead of expiring them.
   - Test both actions from a page older than one hour.
 - [ ] Fix the Move control that sends a dragged card back to its old column.
