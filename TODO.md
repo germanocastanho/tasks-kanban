@@ -1,48 +1,57 @@
 # TODO.md
 
+## Bugs
+
+- [ ] Fix card fields that ignore the mouse in Chrome and Firefox.
+  - Remove the Sortable `filter` in `board.js`, which blocks mouse focus on card fields.
+  - Rely on `handle`, which already limits where a drag starts.
+- [ ] Fix due dates that expire at the wrong hour outside UTC.
+  - Treat `due_at` as local wall-clock time, which is what stored rows already hold.
+  - Test the overdue state in a timezone other than UTC.
+- [ ] Fix saves and drags that fail once a page is one hour old.
+  - Tie CSRF tokens to the session instead of expiring them.
+  - Test both actions from a page older than one hour.
+- [ ] Fix the Move control that sends a dragged card back to its old column.
+  - Update the destination list after a drag; today it keeps the previous column.
+- [ ] Fix `flask run` enabling debug mode in production through `FLASK_DEBUG`.
+  - Enforce what `configuration.md` promises; `make run` is not affected.
+- [ ] Fix the blank space around description previews.
+  - Drop `pre-wrap`, which adds 76 px to each card, and hide empty previews.
+
 ## Core
 
-- [ ] Close the production configuration baseline.
-  - Split development, testing, and production configuration.
-  - Require a valid `SECRET_KEY` in production.
-  - Disable debug mode, detailed tracebacks, and the reloader in production.
-  - Fail startup explicitly when required environment values are missing.
+- [x] Close the production configuration baseline.
+- [x] Remove duplicate and nondeterministic board initialization.
+- [x] Define SQLite data integrity and recovery.
+- [x] Complete and validate Alembic migrations.
 - [ ] Standardize validation and HTTP contracts.
-  - Return `422` for invalid form or JSON fields.
-  - Return `404` for missing resources and `409` for stale state conflicts.
-  - Stop silently converting invalid `due_at` values into `None`.
-  - Apply the same title, description, priority, assignee, and due-date limits to create
-    and update operations.
-  - Roll back SQLAlchemy sessions and log real database failures.
-- [ ] Remove duplicate and nondeterministic board initialization.
-  - Define one source for the default board and columns.
-  - Separate automatic startup initialization from the explicit `seed` command.
-  - Make startup and seed operations idempotent.
-- [ ] Define SQLite data integrity and recovery.
-  - Store runtime data outside the installation directory.
-  - Document the database, WAL, temporary files, permissions, and concurrency limits.
-  - Create a consistent backup before migrations.
-  - Document manual restore and migration recovery.
-  - Distinguish process health from database readiness.
-- [ ] Complete and validate Alembic migrations.
-  - Remove generated TODO comments from migration files.
-  - Review upgrade and downgrade paths in the migration history.
-  - Test an upgrade from an empty database and from the previous release.
-  - Verify that supported downgrades preserve references and data.
+  - Return `409` when an edit is based on an outdated card.
+  - Return `404` instead of `500` for identifiers beyond the SQLite integer range.
+  - Report a missing or outdated database instead of a change that failed to save.
+- [ ] Give columns an explicit completion state.
+  - Let the user mark a column as done, regardless of its name or position.
+  - Stop treating cards in that column as overdue.
+  - Drop the unused `wip_limit` field and badge in the same migration.
+- [ ] Modernize Markdown rendering.
+  - Replace the deprecated `bleach` package and keep bare URLs clickable.
+  - Support fenced code blocks and lists that directly follow a paragraph.
+  - Strip `id` and `class` attributes from card descriptions.
+- [ ] Harden the local HTTP surface.
+  - Accept only local hosts through `TRUSTED_HOSTS` to block DNS rebinding.
+  - Send a Content Security Policy and remove inline event handlers.
+  - Decide whether card descriptions may load remote images.
 
 ## Validation
 
 - [ ] Create the minimum CI quality gate.
-  - Run pytest, Ruff lint, and Ruff formatting checks.
-  - Apply migrations to an empty database.
-  - Run migration smoke tests against a known database fixture.
   - Block merges and releases with failing tests or lint.
 - [ ] Expand failure and concurrency tests.
-  - Cover database outages and write failures.
-  - Cover stale JSON moves, rollbacks, and CSRF failures.
-  - Cover 404, 422, 409, and controlled 500 responses.
   - Ensure concurrent movements cannot leave invalid card positions.
-  - Test upgrade, restore, restart, and seed behavior.
+  - Cover a locked database and the outdated state of `/ready`.
+  - Restore a backup and restart on the same data.
+- [ ] Add browser smoke tests; no test runs the JavaScript today.
+  - Cover drag-and-drop, keyboard moves, inline editing, and the theme toggle.
+  - Fail on critical violations from an automated accessibility check.
 - [ ] Define a minimum test coverage target.
   - Identify critical paths for the coverage gate.
   - Report coverage in CI.
@@ -52,21 +61,21 @@
 
 - [ ] Choose the desktop runtime model.
   - Keep the existing Flask/Jinja/SQLite implementation.
-  - Wrap the web interface in a dedicated desktop application.
-  - Start a local server on an available port without development debug behavior.
+  - Wrap the web interface in a dedicated desktop application; evaluate `pywebview`.
+  - Replace `app.run` with a production WSGI server on an available port.
   - Attach the server lifecycle to the desktop window.
-  - Prevent or handle multiple application instances.
 - [ ] Define desktop startup and shutdown behavior.
+  - Create and store `SECRET_KEY` on first run; production does not start without it.
+  - Back up the database and apply pending migrations at startup.
   - Open one window for the existing board.
+  - Handle restarts and a second instance without losing data.
   - Isolate executable, configuration, logs, and runtime data.
   - Stop local processes cleanly when the window closes.
-  - Preserve data across restart and second-instance attempts.
 - [ ] Create a reproducible PyInstaller build.
   - Add a versioned spec file.
   - Bundle templates, static assets, migrations, and application metadata.
-  - Configure OS-specific icons and executable metadata.
-  - Place runtime data outside the installation directory.
-  - Generate checksums for release artifacts.
+  - Resolve template and static folders from `BASE_DIR` instead of `../`.
+  - Configure a favicon, OS-specific icons, and executable metadata.
 - [ ] Define supported desktop platforms.
   - Declare the supported Windows, macOS, and Linux targets.
   - Build each supported target in CI or in a documented build environment.
@@ -74,51 +83,67 @@
 - [ ] Implement release update and rollback policy.
   - Define semantic application versioning.
   - Preserve database and preferences during upgrades.
-  - Back up the database before migrations.
   - Document manual or assisted updates.
   - Provide a clear incompatibility error and rollback instructions.
 
 ## Interface
 
+- [ ] Separate reading a card from editing it.
+  - Show only the title, badges, and a description excerpt until a card is opened.
+  - Edit in place through native `<details>`, with Save as the single primary action.
+  - Give every field a visible label; today labels exist only for screen readers.
+  - Never discard unsaved text silently when another card is saved or moved.
+- [ ] Reduce each column to its cards and one primary action.
+  - Create a card from its title alone and leave the other fields to editing.
+  - Reveal the rename form on demand.
+  - Show an empty state in columns without cards.
+- [ ] Expose the existing filters in the interface.
+  - Add search, assignee, priority, and overdue controls; today they need a typed URL.
+  - Show active filters and one action to clear them.
+  - Keep filters after creating, editing, moving, or archiving a card.
+  - Make drag-and-drop work on a filtered board instead of failing with `409`.
+- [ ] Make errors and feedback recoverable.
+  - Keep typed values after a rejected form and show each error beside its field.
+  - Replace the archive confirmation with an undo action.
+  - Return focus and scroll position to the affected card after each action.
+  - Style error pages and link them back to the board.
+- [ ] Make due dates readable at a glance.
+  - Show the time and an unambiguous date format.
+  - Reserve the alert color for overdue cards and name that state in text.
+  - Remove the endless pulse animation.
+- [ ] Improve theme and control accessibility.
+  - Raise text contrast to 4.5:1; 9 of 11 light and 3 of 11 dark color pairs fail.
+  - Keep one theme toggle label and let `aria-pressed` carry the state.
+- [ ] Validate complete keyboard accessibility.
+  - Review navigation, focus order, landmarks, live regions, and error states.
+  - Keep every drag-and-drop operation available through existing keyboard controls.
+  - Disable up and down controls at the edges of a column.
+  - Validate archive, undo, and restore flows.
+- [ ] Consolidate theme and language preferences.
+  - Store them with the runtime data; `localStorage` is lost when the port changes.
+  - Render the saved theme on the server, so a slow load cannot flash the wrong one.
 - [ ] Add complete Portuguese localization.
   - Translate templates, validation messages, flash messages, and status text.
   - Externalize JavaScript labels and notifications.
   - Keep English as the fallback language.
-  - Persist the selected language across restarts.
-- [ ] Consolidate theme and calendar preferences.
-  - Use one persistent preference model.
-  - Respect the system theme only for the initial fallback.
-  - Apply theme variables to calendar controls, badges, borders, and due dates.
-  - Prevent an incorrect-theme flash during startup.
-- [ ] Improve theme and control accessibility.
-  - Add accurate labels and `aria-pressed` states.
-  - Preserve visible keyboard focus.
-  - Verify light and dark theme contrast.
-  - Ensure controls work through keyboard and screen-reader paths.
-- [ ] Validate complete keyboard accessibility.
-  - Review navigation, focus order, landmarks, live regions, and error states.
-  - Keep every drag-and-drop operation available through existing keyboard controls.
-  - Validate confirmations and archive/restore flows.
-  - Remove critical violations reported by automated accessibility tools.
 - [ ] Define and implement PDF export.
   - Choose browser print/PDF or server-side generation.
   - Specify orientation, pagination, headers, visible scope, and filename.
   - Define whether archived cards and active filters are included.
   - Exclude editing controls and non-exported actions.
   - Test empty, normal, and large boards.
+- [ ] Remove the 28 unused rules in `app.css`.
 
 ## Docs
 
 - [ ] Expand project documentation.
-  - Document development and desktop quick starts.
-  - Document environment variables and secret handling.
-  - Document migrations, seed, backup, and restore.
+  - Link the guides from the README and fix the `DATA_DIR` pointer in `operations.md`.
+  - State that `DATA_DIR` must be absolute; relative paths resolve inside `instance/`.
   - Document PyInstaller builds by platform.
-  - Document architecture, SQLite limits, and troubleshooting.
-- [ ] Add an operations guide.
-  - Explain installation, startup, upgrade, backup, restore, and uninstall behavior.
+  - Document troubleshooting.
+- [ ] Complete the operations guide for desktop use.
+  - Explain installation, startup, upgrade, and uninstall behavior.
   - Follow every procedure on a clean environment.
-  - Keep README commands aligned with the Makefile and application scripts.
 - [ ] Document desktop diagnostics.
   - Define log locations and formats.
   - Prevent card content and secrets from entering logs.
@@ -136,16 +161,15 @@
   - Build desktop artifacts on release branches or tags.
   - Upload checksums and build logs for each artifact.
 - [ ] Pin and audit runtime dependencies.
-  - Reproduce installs from `requirements.txt`.
+  - Pin `six` and `webencodings`, or remove them together with `bleach`.
+  - Separate development tools from runtime requirements.
   - Add a dependency audit for known vulnerabilities.
   - Review heavy dependencies before adding them.
 - [ ] Add release build scripts.
   - Define one command for test, build, checksum, and artifact inspection.
   - Keep build configuration under version control.
-  - Avoid embedding source `.env`, test database, or cache files.
 - [ ] Configure consistent lint and format settings.
-  - Keep an 88-character line length.
-  - Run Ruff checks and formatting in local Make targets and CI.
+  - Enforce the 88-character limit with `E501`; 44 docstrings in `src/` exceed it.
   - Add new rules deliberately instead of with broad suppressions.
 
 ## Release
@@ -157,7 +181,7 @@
   - Run smoke tests on a clean desktop installation.
   - Validate upgrade and restore using representative test data.
   - Validate first start, restart, and duplicate-instance behavior.
-  - Confirm that no development-only files are packaged.
+  - Confirm that no `.env`, test database, cache, or development-only file is packaged.
 - [ ] Publish and verify a desktop release.
   - Publish versioned executables and checksums.
   - Add concise release notes and upgrade instructions.
