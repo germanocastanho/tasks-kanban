@@ -15,7 +15,7 @@
   - Update the destination list after a drag; today it keeps the previous column.
 - [x] Fix `flask run` enabling debug mode in production through `FLASK_DEBUG`.
   - Enforce what `CONFIGURATION.md` promises; `make run` is not affected.
-- [ ] Fix the blank space around description previews.
+- [x] Fix the blank space around description previews.
   - Drop `pre-wrap`, which adds 76 px to each card, and hide empty previews.
 
 ## Core

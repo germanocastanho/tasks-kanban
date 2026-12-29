@@ -53,7 +53,7 @@ _ALLOWED_PROTOCOLS = ["http", "https", "mailto"]
 def render_markdown(text: str) -> str:
     """Converts plain Markdown text into safe HTML by rendering the Markdown, sanitizing the output to allow only a restricted set of tags, attributes, and protocols, and linkifying bare URLs to prevent XSS."""
 
-    html = markdown.markdown(text or "", extensions=[])
+    html = markdown.markdown(text or "", extensions=["nl2br"])
     clean = bleach.clean(
         html,
         tags=_ALLOWED_TAGS,

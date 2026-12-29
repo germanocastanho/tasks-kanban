@@ -46,3 +46,7 @@ def test_card_description_with_markdown_is_escaped_in_html(client, app):
     assert b"<script>" not in response.data
     assert b"&lt;script&gt;" in response.data
     assert b"Card with XSS" in response.data
+
+
+def test_render_markdown_keeps_single_line_breaks():
+    assert "first<br>" in render_markdown("first\nsecond")

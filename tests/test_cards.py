@@ -88,3 +88,11 @@ def test_card_content_is_escaped_and_archived_cards_are_not_counted(
     board_response = client.get(f"/boards/{board_id}")
     assert b"Updated task" not in board_response.data
     assert b"Archived cards" in board_response.data
+
+
+def test_preview_is_hidden_without_description(client) -> None:
+    client.post("/columns/1/cards", data={"title": "Bare"})
+    assert b"description-preview" not in client.get("/boards/1").data
+
+    client.post("/columns/1/cards", data={"title": "Full", "description": "Text"})
+    assert b"description-preview" in client.get("/boards/1").data

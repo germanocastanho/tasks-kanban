@@ -82,9 +82,11 @@
                 <textarea id="card-{{ card.id }}-description" name="description"
                           maxlength="10000" rows="3"
                           placeholder="Description">{{ card.description_markdown }}</textarea>
-                <div class="description-preview" aria-label="Description preview">
-                  {{ card.description_markdown | render_markdown | safe }}
-                </div>
+                {% if card.description_markdown %}
+                  <div class="description-preview" aria-label="Description preview">
+                    {{ card.description_markdown | render_markdown | safe }}
+                  </div>
+                {% endif %}
                 <label class="sr-only" for="card-{{ card.id }}-priority">Priority</label>
                 <select id="card-{{ card.id }}-priority" name="priority">
                   <option value="medium" {% if card.priority == 'medium' %}selected{% endif %}>Medium</option>

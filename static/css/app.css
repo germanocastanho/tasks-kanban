@@ -744,5 +744,12 @@ textarea {
   font-size: 0.85rem;
   color: var(--muted);
   line-height: 1.4;
-  white-space: pre-wrap;
+}
+
+.description-preview > :first-child {
+  margin-top: 0;
+}
+
+.description-preview > :last-child {
+  margin-bottom: 0;
 }
