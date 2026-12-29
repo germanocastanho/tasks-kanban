@@ -2,7 +2,7 @@
 
 ## Bugs
 
-- [ ] Fix card fields that ignore the mouse in Chrome and Firefox.
+- [x] Fix card fields that ignore the mouse in Chrome and Firefox.
   - Remove the Sortable `filter` in `board.js`, which blocks mouse focus on card fields.
   - Rely on `handle`, which already limits where a drag starts.
 - [ ] Fix due dates that expire at the wrong hour outside UTC.

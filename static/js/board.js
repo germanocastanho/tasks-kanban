@@ -118,7 +118,6 @@
         fallbackOnBody: true,
         fallbackTolerance: 4,
         touchStartThreshold: 4,
-        filter: "button:not(.drag-handle), input, textarea, select, form",
         onStart() {
           dragSnapshot = {
             orders: new Map(
