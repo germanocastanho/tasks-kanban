@@ -13,7 +13,7 @@ backup:
 upgrade: backup
 	FLASK_APP=main.py uv run flask db upgrade
 
-seed:
+seed: upgrade
 	FLASK_APP=main.py uv run flask seed
 
 test:

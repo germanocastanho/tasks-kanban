@@ -1,5 +1,5 @@
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from src.db import db
@@ -65,6 +65,21 @@ def test_json_errors_have_json_body(client) -> None:
 
     assert response.status_code == 404
     assert "error" in response.get_json()
+
+
+@pytest.mark.parametrize(
+    "change", ["DROP TABLE boards", "ALTER TABLE boards RENAME COLUMN name TO title"]
+)
+def test_missing_or_outdated_database_returns_503(client, caplog, change) -> None:
+    db.session.execute(text(change))
+    db.session.commit()
+
+    response = client.get("/")
+
+    assert response.status_code == 503
+    assert "make upgrade" in response.text
+    assert "make upgrade" in caplog.text
+    assert "Traceback" not in caplog.text
 
 
 def test_database_failure_rolls_back_and_returns_500(

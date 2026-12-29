@@ -17,6 +17,9 @@
   - Enforce what `CONFIGURATION.md` promises; `make run` is not affected.
 - [x] Fix the blank space around description previews.
   - Drop `pre-wrap`, which adds 76 px to each card, and hide empty previews.
+- [x] Fix the Internal Server Error on a database without tables.
+  - Report a missing or outdated database instead of a change that failed to save.
+  - Migrate the database before `make seed` adds the sample cards.
 
 ## Core
 
@@ -27,7 +30,6 @@
 - [ ] Standardize validation and HTTP contracts.
   - Return `409` when an edit is based on an outdated card.
   - Return `404` instead of `500` for identifiers beyond the SQLite integer range.
-  - Report a missing or outdated database instead of a change that failed to save.
 - [ ] Give columns an explicit completion state.
   - Let the user mark a column as done, regardless of its name or position.
   - Stop treating cards in that column as overdue.

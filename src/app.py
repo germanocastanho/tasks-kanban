@@ -12,7 +12,7 @@ from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
-from werkzeug.exceptions import HTTPException, InternalServerError
+from werkzeug.exceptions import HTTPException, InternalServerError, ServiceUnavailable
 
 from src.backup import backup_database
 from src.board import ensure_board, seed_sample_cards
@@ -39,6 +39,11 @@ def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(SQLAlchemyError)
     def handle_database_error(error: SQLAlchemyError) -> ResponseReturnValue:
         db.session.rollback()
+        cause = str(getattr(error, "orig", ""))
+        if cause.startswith("no such"):
+            message = "The database is missing or outdated. Run `make upgrade`."
+            app.logger.error("%s (%s)", message, cause)
+            return handle_http_error(ServiceUnavailable(message))
         app.logger.exception("Database operation failed")
         return handle_http_error(
             InternalServerError("The change could not be saved. Try again.")
