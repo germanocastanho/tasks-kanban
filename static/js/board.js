@@ -87,6 +87,8 @@
       }
 
       updateCounts();
+      card.querySelector(".keyboard-move-form select").value =
+        targetList.dataset.columnId;
       status.textContent = result.message || "Card moved.";
     } catch (error) {
       restoreSnapshot(snapshot);

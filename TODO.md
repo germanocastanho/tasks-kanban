@@ -11,7 +11,7 @@
 - [x] Fix saves and drags that fail once a page is one hour old.
   - Tie CSRF tokens to the session instead of expiring them.
   - Test both actions from a page older than one hour.
-- [ ] Fix the Move control that sends a dragged card back to its old column.
+- [x] Fix the Move control that sends a dragged card back to its old column.
   - Update the destination list after a drag; today it keeps the previous column.
 - [ ] Fix `flask run` enabling debug mode in production through `FLASK_DEBUG`.
   - Enforce what `CONFIGURATION.md` promises; `make run` is not affected.
