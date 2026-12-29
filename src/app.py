@@ -3,6 +3,8 @@ Copyleft 2026, Germano Castanho
 Licensed under the GNU GPL v3.0
 """
 
+import os
+
 from alembic.script import ScriptDirectory
 from flask import Flask, jsonify, request
 from flask.typing import ResponseReturnValue
@@ -94,6 +96,8 @@ def create_app(config_object: type[Config] | None = None) -> Flask:
     app = Flask(__name__, template_folder="../templates", static_folder="../static")
     app.config.from_object(config_object or get_config())
     validate_config(app.config)
+    # `flask run` takes debug mode from this variable, not from app.config.
+    os.environ["FLASK_DEBUG"] = str(int(app.config["DEBUG"]))
 
     db.init_app(app)
     migrate.init_app(app, db)

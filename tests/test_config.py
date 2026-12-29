@@ -1,4 +1,6 @@
 import pytest
+from flask.cli import ScriptInfo
+from flask.helpers import get_debug_flag
 
 from src.app import create_app
 from src.config import (
@@ -42,3 +44,16 @@ def test_production_with_secret_key_starts(monkeypatch: pytest.MonkeyPatch) -> N
     monkeypatch.setattr(ProductionConfig, "SECRET_KEY", "a-real-secret")
     app = create_app(ProductionConfig)
     assert app.config["DEBUG"] is False
+
+
+def test_flask_run_ignores_debug_flag_in_production(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("FLASK_DEBUG", "1")
+    monkeypatch.setattr(ProductionConfig, "SECRET_KEY", "a-real-secret")
+    monkeypatch.setattr(ProductionConfig, "SQLALCHEMY_DATABASE_URI", "sqlite://")
+
+    app = ScriptInfo(create_app=lambda: create_app(ProductionConfig)).load_app()
+
+    assert app.debug is False
+    assert get_debug_flag() is False

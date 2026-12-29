@@ -13,7 +13,7 @@
   - Test both actions from a page older than one hour.
 - [x] Fix the Move control that sends a dragged card back to its old column.
   - Update the destination list after a drag; today it keeps the previous column.
-- [ ] Fix `flask run` enabling debug mode in production through `FLASK_DEBUG`.
+- [x] Fix `flask run` enabling debug mode in production through `FLASK_DEBUG`.
   - Enforce what `CONFIGURATION.md` promises; `make run` is not affected.
 - [ ] Fix the blank space around description previews.
   - Drop `pre-wrap`, which adds 76 px to each card, and hide empty previews.
