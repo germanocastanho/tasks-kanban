@@ -4,7 +4,7 @@ Licensed under the GNU GPL v3.0
 """
 
 from collections.abc import Mapping
-from datetime import UTC, datetime
+from datetime import datetime
 
 from flask import (
     Blueprint,
@@ -101,7 +101,7 @@ def parse_card_form(form: Mapping[str, str]) -> tuple[dict, dict[str, str]]:
     due_at = None
     if due_text:
         try:
-            due_at = datetime.strptime(due_text, DUE_FORMAT).replace(tzinfo=UTC)
+            due_at = datetime.strptime(due_text, DUE_FORMAT)
         except ValueError:
             errors["due_at"] = "Enter a valid due date and time."
 

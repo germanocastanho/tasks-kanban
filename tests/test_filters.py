@@ -1,7 +1,20 @@
+import time
 from datetime import UTC, datetime, timedelta
+
+import pytest
 
 from src.db import db
 from src.models import Board, BoardColumn, Card
+from src.routes import DUE_FORMAT
+
+
+@pytest.fixture
+def timezone(request, monkeypatch):
+    monkeypatch.setenv("TZ", request.param)
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
 
 
 def _create_filter_board(app):
@@ -83,3 +96,20 @@ def test_filter_overdue(client, app):
     assert response.status_code == 200
     assert b"Overdue task" in response.data
     assert b"Normal task" not in response.data
+
+
+@pytest.mark.parametrize(
+    ("timezone", "hours", "overdue"),
+    [("BRT3", 1, False), ("JST-9", -1, True)],
+    indirect=["timezone"],
+)
+def test_overdue_follows_local_time(client, timezone, hours, overdue):
+    due_at = datetime.now() + timedelta(hours=hours)
+    client.post(
+        "/columns/1/cards",
+        data={"title": "Local task", "due_at": due_at.strftime(DUE_FORMAT)},
+    )
+
+    response = client.get("/boards/1?overdue=1")
+
+    assert (b"Local task" in response.data) is overdue

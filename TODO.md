@@ -5,7 +5,7 @@
 - [x] Fix card fields that ignore the mouse in Chrome and Firefox.
   - Remove the Sortable `filter` in `board.js`, which blocks mouse focus on card fields.
   - Rely on `handle`, which already limits where a drag starts.
-- [ ] Fix due dates that expire at the wrong hour outside UTC.
+- [x] Fix due dates that expire at the wrong hour outside UTC.
   - Treat `due_at` as local wall-clock time, which is what stored rows already hold.
   - Test the overdue state in a timezone other than UTC.
 - [ ] Fix saves and drags that fail once a page is one hour old.

@@ -130,11 +130,11 @@ class Card(db.Model):
 
     @property
     def is_overdue(self) -> bool:
-        """Returns True when the card has a due date in the past and has not been archived, otherwise False."""
+        """Returns True when an unarchived card is past its due date.
+
+        Due dates are local wall-clock times, unlike the UTC timestamps.
+        """
 
         if self.due_at is None or self.archived_at is not None:
             return False
-        due = self.due_at
-        if due.tzinfo is None:
-            due = due.replace(tzinfo=UTC)
-        return datetime.now(UTC) > due
+        return datetime.now() > self.due_at
