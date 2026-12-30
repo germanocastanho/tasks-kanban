@@ -464,8 +464,6 @@ textarea {
 
 .task-card {
   position: relative;
-  display: grid;
-  gap: 0.35rem;
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 0.7rem;
@@ -484,14 +482,14 @@ textarea {
 
 .drag-handle {
   position: absolute;
-  top: 0.7rem;
-  right: 0.6rem;
+  z-index: 1;
+  top: 0.35rem;
+  right: 0.35rem;
+  display: grid;
   width: 32px;
   height: 32px;
-  border: 0;
-  padding: 0;
+  place-items: center;
   color: var(--muted);
-  background: transparent;
   cursor: grab;
   touch-action: none;
 }
@@ -505,8 +503,9 @@ textarea {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0.4rem;
+  margin-top: 0.6rem;
   border-top: 1px solid var(--border);
-  padding-top: 0.35rem;
+  padding-top: 0.5rem;
 }
 
 .card-keyboard-controls > form:first-child {
@@ -524,31 +523,84 @@ textarea {
   font-size: 0.75rem;
 }
 
-.task-card > form:first-child {
-  display: grid;
-  gap: 0.4rem;
-}
-
-.task-card input {
-  border-color: transparent;
-  padding: 0.35rem;
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-.task-card input:focus {
+.task-card:hover {
   border-color: var(--accent);
 }
 
-.task-card textarea {
-  border-color: transparent;
-  padding: 0.35rem;
+.task-card summary {
+  cursor: pointer;
+}
+
+.task-card > details > summary {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.task-card h3 {
+  margin: 0;
+  padding-right: 1.75rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.card-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
   color: var(--muted);
   font-size: 0.8rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-.task-card textarea:focus {
-  border-color: var(--accent);
+.card-edit > summary {
+  display: inline-grid;
+  align-items: center;
+}
+
+.task-card > details[open] .card-excerpt,
+.task-card > details:has(.card-edit[open]) > .description-preview,
+.card-edit[open] > summary {
+  display: none;
+}
+
+.card-actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin-top: 0.6rem;
+}
+
+.card-edit[open] {
+  grid-column: 1 / -1;
+}
+
+.card-actions > form {
+  grid-column: 2;
+}
+
+.card-form {
+  display: grid;
+}
+
+.card-form label {
+  margin: 0.5rem 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.card-form :is(input, textarea, select) {
+  padding: 0.45rem 0.55rem;
+  font-size: 0.85rem;
+}
+
+.card-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
 }
 
 .new-card-form {
@@ -769,7 +821,6 @@ textarea {
   display: flex;
   gap: 0.4rem;
   flex-wrap: wrap;
-  margin-top: 0.4rem;
 }
 
 @keyframes pulse {

@@ -27,6 +27,22 @@
     }
   });
 
+  document.addEventListener("click", (event) => {
+    const edit = event.target.closest(".card-edit > summary")?.parentElement;
+    if (edit) {
+      event.preventDefault();
+      edit.open = true;
+      edit.querySelector("[name=title]").focus();
+    }
+  });
+
+  document.addEventListener("reset", (event) => {
+    const edit = event.target.closest(".card-edit");
+    edit.querySelector(".field-error").textContent = "";
+    edit.open = false;
+    edit.querySelector("summary").focus();
+  });
+
   window.addEventListener("beforeunload", (event) => {
     const fields = document.querySelectorAll(
       "main :is(input, textarea), .card-form select",
@@ -34,6 +50,7 @@
     for (const field of fields) {
       if (field.form !== submitted && isUnsaved(field)) {
         event.preventDefault();
+        field.closest(".task-card > details")?.setAttribute("open", "");
       }
     }
     submitted = null;
@@ -78,7 +95,9 @@
     const card = form.closest(".task-card");
     const error = form.querySelector(".field-error");
     const body = new FormData(form);
+    const focused = document.activeElement;
     error.textContent = "";
+    card.inert = true;
     try {
       const response = await fetch(form.action, { method: "POST", body });
       const html = await response.text();
@@ -90,12 +109,19 @@
       const saved = page.querySelector(
         `[data-card-id="${card.dataset.cardId}"]`,
       );
+      if (saved) {
+        saved.querySelector("details").open = true;
+        saved.querySelector(".card-edit").open = false;
+      }
       card.replaceWith(saved ?? "");
       updateCounts();
-      recoverFocus(saved?.querySelector(".card-form button"));
+      recoverFocus(saved?.querySelector("summary"));
       showStatus(messages.saved);
     } catch {
       error.textContent = messages.notSaved;
+    } finally {
+      card.inert = false;
+      recoverFocus(focused);
     }
   }
 

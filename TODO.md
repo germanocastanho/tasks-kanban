@@ -90,7 +90,7 @@
 
 ## Interface
 
-- [ ] Separate reading a card from editing it.
+- [x] Separate reading a card from editing it.
   - Show only the title, badges, and a description excerpt until a card is opened.
   - Edit in place through native `<details>`, with Save as the single primary action.
   - Give every field a visible label; today labels exist only for screen readers.
@@ -115,8 +115,7 @@
   - Remove the endless pulse animation.
 - [ ] Improve theme and control accessibility.
   - Raise text contrast to 4.5:1; 9 of 11 light and 3 of 11 dark color pairs fail.
-  - Give the card lists a role; a plain `div` cannot carry their label.
-  - Then fail the browser tests on `serious` violations too, not only `critical`.
+  - Fail the browser tests on `serious` violations too, not only `critical`.
 - [ ] Validate complete keyboard accessibility.
   - Review navigation, focus order, landmarks, live regions, and error states.
   - Keep every drag-and-drop operation available through existing keyboard controls.

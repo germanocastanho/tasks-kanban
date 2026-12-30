@@ -15,10 +15,9 @@ PORTUGUESE = {
     "Assignee": "Responsável",
     "Board": "Quadro",
     "Board columns": "Colunas do quadro",
+    "Cancel": "Cancelar",
     "Card archived.": "Cartão arquivado.",
     "Card created.": "Cartão criado.",
-    "Card description": "Descrição do cartão",
-    "Card metadata for {title}": "Dados do cartão {title}",
     "Card moved.": "Cartão movido.",
     "Card restored.": "Cartão restaurado.",
     "Card title": "Título do cartão",
@@ -33,10 +32,8 @@ PORTUGUESE = {
     "Dark theme": "Tema escuro",
     "Description": "Descrição",
     "Description (optional)": "Descrição (opcional)",
-    "Description preview": "Prévia da descrição",
     "Destination column for {title}": "Coluna de destino de {title}",
     "Done": "Concluído",
-    "Drag card {title}": "Arrastar o cartão {title}",
     "Drag to reorder": "Arraste para reordenar",
     "Drag-and-drop movement was not initialized. Use the keyboard controls.": (
         "O arrastar e soltar não foi ativado. Use os controles de teclado."
@@ -45,6 +42,7 @@ PORTUGUESE = {
         "O arrastar e soltar não carregou. Use os controles de teclado."
     ),
     "Due date": "Prazo",
+    "Edit": "Editar",
     "Enter a description with up to {max:,} characters.": (
         "Digite uma descrição com até {max} caracteres."
     ),
@@ -85,7 +83,7 @@ PORTUGUESE = {
     "Rename": "Renomear",
     "Rename column": "Renomear coluna",
     "Restore": "Restaurar",
-    "Save card": "Salvar cartão",
+    "Save": "Salvar",
     "Saving the new position…": "Salvando a nova posição…",
     "The board changed. Refresh and try again.": (
         "O quadro mudou. Atualize a página e tente de novo."
@@ -104,6 +102,7 @@ PORTUGUESE = {
     "The previous position was restored.": "A posição anterior foi restaurada.",
     "The requested position is invalid.": "A posição pedida é inválida.",
     "This board does not have columns yet.": "Este quadro ainda não tem colunas.",
+    "Title": "Título",
     "To Do": "A fazer",
 }
 
