@@ -75,7 +75,8 @@
               <button class="drag-handle" type="button"
                       aria-label="{{ _('Drag card {title}', title=card.title) }}"
                       title="{{ _('Drag to reorder') }}">⠿</button>
-              <form method="post" action="{{ url_for('main.update_card', card_id=card.id) }}">
+              <form class="card-form" method="post"
+                    action="{{ url_for('main.update_card', card_id=card.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="version" value="{{ card.version }}">
                 <label class="sr-only" for="card-{{ card.id }}-title">
@@ -128,6 +129,7 @@
                     </span>
                   {% endif %}
                 </div>
+                <p class="field-error" role="alert"></p>
                 <button class="text-button" type="submit">{{ _("Save card") }}</button>
               </form>
               <form method="post" action="{{ url_for('main.archive_card', card_id=card.id) }}"
@@ -232,8 +234,11 @@
     "moving": _("Moving card."),
     "notInitialized": _("Drag-and-drop movement was not initialized. Use the keyboard controls."),
     "notLoaded": _("Drag-and-drop support did not load. Use the keyboard controls."),
+    "notSaved": _("The change could not be saved. Try again."),
     "restored": _("The previous position was restored."),
+    "saved": _("Card updated."),
     "saving": _("Saving the new position…"),
+    "unmoved": _("The card is already in this position."),
   } %}
   <script type="application/json" id="board-messages">{{ messages|tojson }}</script>
   <script defer src="{{ url_for('static', filename='vendor/sortablejs/Sortable.min.js') }}"></script>

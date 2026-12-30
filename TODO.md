@@ -105,10 +105,10 @@
   - Keep filters after creating, editing, moving, or archiving a card.
   - Make drag-and-drop work on a filtered board instead of failing with `409`.
 - [ ] Make errors and feedback recoverable.
-  - Keep typed values after a rejected form and show each error beside its field.
+  - Keep typed values after a rejected new card or column name, beside its error.
   - Warn about a newer card also when a page reload brings typed text back.
   - Replace the archive confirmation with an undo action.
-  - Return focus and scroll position to the affected card after each action.
+  - Return focus and scroll position after creating, archiving, or restoring a card.
   - Style and translate error pages, and link them back to the board.
 - [ ] Make due dates readable at a glance.
   - Show the time and an unambiguous date format.

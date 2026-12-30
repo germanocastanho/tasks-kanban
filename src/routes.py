@@ -399,7 +399,7 @@ def update_card(card_id: int) -> ResponseReturnValue:
     is_new = any(getattr(card, name) != value for name, value in fields.items())
     if is_new and request.form.get("version", card.version) != card.version:
         message = _(
-            "Not saved: this card changed in the meantime. Go back to copy your text."
+            "Not saved: this card has changed. Copy your text and reload the page."
         )
         return render_board(card.board, status=409, errors={"version": message})
     if errors:

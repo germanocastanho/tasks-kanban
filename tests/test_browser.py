@@ -1,9 +1,11 @@
+from contextlib import contextmanager
 from datetime import datetime
 from threading import Thread
 
 import pytest
 from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect, sync_playwright
+from sqlalchemy import update
 from werkzeug.serving import make_server
 
 from src.app import create_app
@@ -159,17 +161,62 @@ def test_overdue_alert_follows_the_column(page) -> None:
     expect(due_date).to_contain_class("badge-overdue")
 
 
+@contextmanager
+def slow_answer(page: Page, url: str):
+    """Holds the requests to an address until the block ends."""
+
+    page.route(url, lambda route: None)
+    yield
+    page.unroute(url)
+
+
 def test_card_moves_with_the_keyboard(page) -> None:
+    up = page.get_by_role("button", name="Move Define goals up")
     page.get_by_label("Destination column for Define goals").focus()
     page.keyboard.type("In Progress")
     page.keyboard.press("Tab")
-    page.keyboard.press("Enter")
-    expect(page.locator(f"{SECOND} + {FIRST}")).to_be_visible()
+    with slow_answer(page, "**/move"):
+        page.keyboard.press("Enter")
+        expect(page.locator(f"{SECOND} + {FIRST}")).to_be_visible()
+        for _ in range(3):
+            page.keyboard.press("Shift+Tab")
+    expect(page.get_by_text("Card moved.")).to_be_visible()
+    expect(up).to_be_focused()
 
-    page.get_by_role("button", name="Move Define goals up").focus()
     page.keyboard.press("Enter")
     expect(page.locator(f"{FIRST} + {SECOND}")).to_be_visible()
-    expect(page.get_by_text("Card moved.")).to_be_visible()
+    expect(up).to_be_focused()
+
+
+def test_quick_presses_are_saved_in_order(page) -> None:
+    db.session.execute(update(Card).values(column_id=1, position=Card.id))
+    db.session.commit()
+    page.reload()
+
+    down = page.get_by_role("button", name="Move Define goals down")
+    down.focus()
+    with slow_answer(page, "**/move"):
+        page.keyboard.press("Enter")
+        page.keyboard.press("Enter")
+        expect(page.locator(f"{SECOND} + {FIRST} + {THIRD}")).to_be_visible()
+    expect(page.locator(f"{THIRD} + {FIRST}")).to_be_visible()
+    expect(page.get_by_role("status")).to_have_text("Card moved.")
+    expect(down).to_be_focused()
+
+    page.keyboard.press("Enter")
+    expect(page.get_by_role("status")).to_have_text(
+        "The card is already in this position."
+    )
+    page.reload()
+    expect(page.locator(f"{SECOND} + {THIRD} + {FIRST}")).to_be_visible()
+
+
+def test_card_moves_on_a_filtered_board(page) -> None:
+    page.goto("/boards/1?q=define")
+    page.get_by_label("Destination column for Define goals").select_option("2")
+    page.get_by_role("button", name="Move", exact=True).click()
+
+    expect(page.locator(f"{SECOND} + {FIRST}")).to_be_visible()
 
 
 def test_card_is_edited_in_place(page) -> None:
@@ -182,6 +229,7 @@ def test_card_is_edited_in_place(page) -> None:
     card.get_by_role("button", name="Save card").click()
 
     expect(page.get_by_text("Card updated.")).to_be_visible()
+    expect(card.get_by_role("button", name="Save card")).to_be_focused()
     expect(card.get_by_label("Card title")).to_have_value("Write the report")
     expect(card.get_by_label("Priority")).to_have_value("high")
     expect(card.get_by_label("Assignee")).to_have_value("Ana")
@@ -189,20 +237,70 @@ def test_card_is_edited_in_place(page) -> None:
     expect(card.locator("strong")).to_have_text("bold")
 
 
-def test_going_back_after_a_conflict_keeps_the_typed_text(page) -> None:
-    title = page.locator(FIRST).get_by_label("Card title")
-    title.fill("Mine")
-    db.session.get(Card, 1).title = "Other tab"
+def test_changing_a_card_keeps_the_text_typed_in_others(page) -> None:
+    card = page.locator(FIRST)
+    other = page.locator(THIRD)
+    title = other.get_by_label("Card title")
+    card.get_by_label("Card title").fill("Saved")
+    with slow_answer(page, "**/update"):
+        card.get_by_role("button", name="Save card").click()
+        title.fill("Not saved yet")
+    expect(page.get_by_text("Card updated.")).to_be_visible()
+    expect(title).to_be_focused()
+
+    drag_first_card(page, SECOND, until=f"{FIRST} + {SECOND}")
+    expect(page.get_by_text("Card moved.")).to_be_visible()
+    other.get_by_label("Destination column").select_option("2")
+    other.get_by_role("button", name="Move", exact=True).click()
+    expect(page.locator(f"{SECOND} + {THIRD}")).to_be_visible()
+    expect(title).to_have_value("Not saved yet")
+
+
+def test_saving_a_card_archived_elsewhere_removes_it(page) -> None:
+    db.session.get(Card, 1).archived_at = current_time()
     db.session.commit()
     page.locator(FIRST).get_by_role("button", name="Save card").click()
 
-    expect(page.get_by_role("alert")).to_contain_text("Go back to copy your text.")
-    expect(title).to_have_value("Other tab")
-    page.go_back()
+    expect(page.get_by_text("Card updated.")).to_be_visible()
+    expect(page.locator('[data-column-id="1"]')).to_be_empty()
+    expect(page.locator('[data-card-count="1"]')).to_have_text("0")
+
+
+def test_refused_save_keeps_the_typed_text(page) -> None:
+    card = page.locator(FIRST)
+    title = card.get_by_label("Card title")
+    save = card.get_by_role("button", name="Save card")
+    title.fill("Mine")
+
+    page.route("**/update", lambda route: route.abort())
+    save.click()
+    expect(card.get_by_role("alert")).to_have_text(
+        "The change could not be saved. Try again."
+    )
+    page.unroute("**/update")
+    db.session.get(Card, 1).title = "Other tab"
+    db.session.commit()
+    save.click()
+    expect(card.get_by_role("alert")).to_contain_text("this card has changed")
     expect(title).to_have_value("Mine")
 
 
+@pytest.mark.parametrize("options", [{"viewport": {"width": 1280, "height": 400}}])
+def test_message_stays_in_view_for_a_while(page) -> None:
+    status = page.get_by_role("status")
+    page.clock.install()
+    page.locator(FIRST).get_by_role("button", name="Save card").click()
+
+    expect(status).to_have_text("Card updated.")
+    expect(status).to_be_in_viewport()
+    page.clock.fast_forward(10_000)
+    expect(status).to_be_empty()
+
+
 def test_archiving_asks_first(page) -> None:
+    page.locator(FIRST).get_by_role("button", name="Save card").click()
+    expect(page.get_by_text("Card updated.")).to_be_visible()
+
     archive = page.locator(FIRST).get_by_role("button", name="Archive")
     page.once("dialog", lambda dialog: dialog.dismiss())
     archive.click()

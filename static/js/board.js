@@ -5,14 +5,24 @@
   const lists = Array.from(document.querySelectorAll("[data-card-list]"));
   const status = document.getElementById("card-move-status");
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+  const isFiltered = Boolean(location.search);
+  const sortables = [];
+  let dragSnapshot;
+  let statusTimer;
+  let moves = Promise.resolve();
 
-  for (const form of document.querySelectorAll("[data-confirm]")) {
-    form.addEventListener("submit", (event) => {
-      if (!window.confirm(form.dataset.confirm)) {
-        event.preventDefault();
-      }
-    });
-  }
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (form.dataset.confirm && !window.confirm(form.dataset.confirm)) {
+      event.preventDefault();
+    } else if (form.matches(".card-form")) {
+      event.preventDefault();
+      saveCard(form);
+    } else if (form.closest(".card-keyboard-controls") && !isFiltered) {
+      event.preventDefault();
+      moves = moves.finally(() => moveCard(form, event.submitter));
+    }
+  });
 
   if (!status) {
     return;
@@ -28,8 +38,73 @@
     return;
   }
 
-  let dragSnapshot;
-  const sortables = [];
+  function showStatus(text) {
+    status.textContent = text;
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => {
+      status.textContent = "";
+    }, 10000);
+  }
+
+  // A replaced or moved card loses the focus, unless the user already left it.
+  function recoverFocus(element) {
+    if (document.activeElement === document.body) {
+      element?.focus();
+    }
+  }
+
+  async function saveCard(form) {
+    const card = form.closest(".task-card");
+    const error = form.querySelector(".field-error");
+    const body = new FormData(form);
+    error.textContent = "";
+    try {
+      const response = await fetch(form.action, { method: "POST", body });
+      const html = await response.text();
+      const page = new DOMParser().parseFromString(html, "text/html");
+      if (!response.ok) {
+        error.textContent = page.querySelector(".board-errors").textContent;
+        return;
+      }
+      const saved = page.querySelector(
+        `[data-card-id="${card.dataset.cardId}"]`,
+      );
+      card.replaceWith(saved ?? "");
+      updateCounts();
+      recoverFocus(saved?.querySelector(".card-form button"));
+      showStatus(messages.saved);
+    } catch {
+      error.textContent = messages.notSaved;
+    }
+  }
+
+  async function moveCard(form, button) {
+    const item = form.closest(".task-card");
+    const { parentElement: from, nextElementSibling: next } = item;
+    const snapshot = takeSnapshot();
+    if (button.value === "up") {
+      item.previousElementSibling?.before(item);
+    } else if (button.value === "down") {
+      next?.after(item);
+    } else {
+      const columnId = form.elements.target_column_id.value;
+      lists.find((list) => list.dataset.columnId === columnId).append(item);
+    }
+    recoverFocus(button);
+    if (item.parentElement === from && item.nextElementSibling === next) {
+      showStatus(messages.unmoved);
+      return;
+    }
+    dragSnapshot = snapshot;
+    await persistMove({ item, from, to: item.parentElement });
+    recoverFocus(button);
+  }
+
+  function takeSnapshot() {
+    return {
+      orders: new Map(lists.map((list) => [list, Array.from(list.children)])),
+    };
+  }
 
   function cardIds(list) {
     return Array.from(list.children, (card) => Number(card.dataset.cardId));
@@ -78,7 +153,7 @@
     for (const sortable of sortables) {
       sortable.option("disabled", true);
     }
-    status.textContent = messages.saving;
+    showStatus(messages.saving);
 
     try {
       const response = await fetch(card.dataset.moveUrl, {
@@ -101,12 +176,12 @@
       card
         .querySelector(".badge-due")
         ?.classList.toggle("badge-overdue", result.overdue);
-      status.textContent = result.message || messages.moved;
+      showStatus(result.message || messages.moved);
     } catch (error) {
       restoreSnapshot(snapshot);
       const reason =
         error instanceof TypeError ? messages.failed : error.message;
-      status.textContent = `${reason} ${messages.restored}`;
+      showStatus(`${reason} ${messages.restored}`);
     } finally {
       for (const sortable of sortables) {
         sortable.option("disabled", false);
@@ -132,15 +207,8 @@
         fallbackTolerance: 4,
         touchStartThreshold: 4,
         onStart() {
-          dragSnapshot = {
-            orders: new Map(
-              lists.map((cardList) => [
-                cardList,
-                Array.from(cardList.children),
-              ]),
-            ),
-          };
-          status.textContent = messages.moving;
+          dragSnapshot = takeSnapshot();
+          showStatus(messages.moving);
         },
         onEnd: persistMove,
       }),
