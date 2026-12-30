@@ -34,14 +34,14 @@
   - Let the user mark a column as done, regardless of its name or position.
   - Stop treating cards in that column as overdue.
   - Drop the unused `wip_limit` field and badge in the same migration.
-- [ ] Modernize Markdown rendering.
+- [x] Modernize Markdown rendering.
   - Replace the deprecated `bleach` package and keep bare URLs clickable.
   - Support fenced code blocks and lists that directly follow a paragraph.
   - Strip `id` and `class` attributes from card descriptions.
+  - Show images as links, so the board never contacts another site by itself.
 - [ ] Harden the local HTTP surface.
   - Accept only local hosts through `TRUSTED_HOSTS` to block DNS rebinding.
   - Send a Content Security Policy and remove inline event handlers.
-  - Decide whether card descriptions may load remote images.
 
 ## Validation
 
@@ -165,7 +165,6 @@
   - Build desktop artifacts on release branches or tags.
   - Upload checksums and build logs for each artifact.
 - [ ] Pin and audit runtime dependencies.
-  - Pin `six` and `webencodings`, or remove them together with `bleach`.
   - Separate development tools from runtime requirements.
   - Add a dependency audit for known vulnerabilities.
   - Review heavy dependencies before adding them.

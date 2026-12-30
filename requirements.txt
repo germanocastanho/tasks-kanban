@@ -1,5 +1,4 @@
 alembic==1.20.1
-bleach==6.1.0
 blinker==1.9.0
 click==8.5.1
 flask==3.1.3
@@ -9,9 +8,11 @@ flask-wtf==1.3.0
 iniconfig==2.3.1
 itsdangerous==2.2.0
 jinja2==3.1.6
-markdown==3.7
+linkify-it-py==2.2.3
 mako==1.4.3
+markdown-it-py==4.4.0
 markupsafe==3.0.4
+mdurl==0.1.2
 packaging==26.4
 pluggy==1.7.0
 pygments==2.21.0

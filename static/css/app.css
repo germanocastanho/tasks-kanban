@@ -773,6 +773,11 @@ textarea {
   font-size: 0.85rem;
   color: var(--muted);
   line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.description-preview pre {
+  white-space: pre-wrap;
 }
 
 .description-preview > :first-child {

@@ -1,3 +1,4 @@
+import pytest
 from sqlalchemy import select
 
 from src.db import db
@@ -13,9 +14,11 @@ def test_render_markdown_sanitizes_xss():
     assert "safe" in html
 
 
-def test_render_markdown_removes_event_handlers():
-    html = render_markdown("Text <img src=x onerror=alert(1)>")
-    assert "onerror" not in html
+def test_render_markdown_shows_typed_html_as_text():
+    html = render_markdown('<img src=x onerror=alert(1)> <b id="a" class="b">x</b>')
+    assert "<img" not in html
+    assert "<b" not in html
+    assert "&lt;img src=x onerror=alert(1)&gt;" in html
 
 
 def test_render_markdown_allows_safe_links():
@@ -23,9 +26,46 @@ def test_render_markdown_allows_safe_links():
     assert 'href="https://example.com"' in html
 
 
-def test_render_markdown_blocks_dangerous_protocols():
-    html = render_markdown("[link](javascript:alert(1))")
-    assert "javascript:" not in html
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[link](javascript:alert(1))",
+        "[link](JavaScript&#58;alert(1))",
+        "[link](data:text/html,x)",
+        "[link](file:///etc/passwd)",
+        "[link][1]\n\n[1]: vbscript:x",
+        "<javascript:alert(1)>",
+        "![image](javascript:alert(1))",
+        "ftp://example.com",
+    ],
+)
+def test_render_markdown_blocks_dangerous_protocols(text):
+    assert "<a" not in render_markdown(text)
+
+
+def test_render_markdown_links_full_addresses_only():
+    html = render_markdown("See https://example.com/a_b_c. Edit DESIGN.md, ana@x.com")
+    link = '<a href="https://example.com/a_b_c">https://example.com/a_b_c</a>.'
+    assert link in html
+    assert html.count("<a") == 1
+
+
+def test_render_markdown_shows_images_as_links():
+    link = '<a href="https://example.com/a.png?x=1&amp;y=2">'
+    url = "https://example.com/a.png?x=1&y=2"
+    assert f"{link}Chart</a>" in render_markdown(f"![Chart]({url})")
+    assert f"{link}https://example.com" in render_markdown(f"![]({url})")
+    assert '<a href="/docs">Badge</a>' in render_markdown(f"[![Badge]({url})](/docs)")
+
+
+def test_render_markdown_supports_fenced_code():
+    html = render_markdown("```python\nif a < b:\n    pass\n```")
+    assert '<pre><code class="language-python">if a &lt; b:\n    pass' in html
+
+
+def test_render_markdown_supports_lists_after_a_paragraph():
+    html = render_markdown("Steps:\n- one\n- two")
+    assert "<p>Steps:</p>\n<ul>\n<li>one</li>" in html
 
 
 def test_card_description_with_markdown_is_escaped_in_html(client, app):
@@ -49,4 +89,4 @@ def test_card_description_with_markdown_is_escaped_in_html(client, app):
 
 
 def test_render_markdown_keeps_single_line_breaks():
-    assert "first<br>" in render_markdown("first\nsecond")
+    assert "first<br />" in render_markdown("first\nsecond")
