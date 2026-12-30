@@ -51,7 +51,7 @@
   - Ensure concurrent movements cannot leave invalid card positions.
   - Cover a locked database and the outdated state of `/ready`.
   - Restore a backup and restart on the same data.
-- [ ] Add browser smoke tests; no test runs the JavaScript today.
+- [x] Add browser smoke tests.
   - Cover drag-and-drop, keyboard moves, inline editing, and the theme toggle.
   - Fail on critical violations from an automated accessibility check.
 - [ ] Define a minimum test coverage target.
@@ -116,6 +116,8 @@
   - Remove the endless pulse animation.
 - [ ] Improve theme and control accessibility.
   - Raise text contrast to 4.5:1; 9 of 11 light and 3 of 11 dark color pairs fail.
+  - Give the card lists a role; a plain `div` cannot carry their label.
+  - Then fail the browser tests on `serious` violations too, not only `critical`.
 - [ ] Validate complete keyboard accessibility.
   - Review navigation, focus order, landmarks, live regions, and error states.
   - Keep every drag-and-drop operation available through existing keyboard controls.

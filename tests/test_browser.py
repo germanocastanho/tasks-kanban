@@ -2,6 +2,7 @@ from datetime import datetime
 from threading import Thread
 
 import pytest
+from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Page, expect, sync_playwright
 from werkzeug.serving import make_server
 
@@ -231,3 +232,25 @@ def test_page_never_scrolls_sideways(page) -> None:
     for width in (360, 640, 1280):
         page.set_viewport_size({"width": width, "height": 1200})
         assert page.evaluate("document.documentElement.scrollWidth") <= width
+
+
+def critical_violations(page: Page) -> list[tuple[str, str]]:
+    """Lists the rule and the element of each critical accessibility violation."""
+
+    return [
+        (violation["help"], node["html"])
+        for violation in Axe().run(page).response["violations"]
+        if violation["impact"] == "critical"
+        for node in violation["nodes"]
+    ]
+
+
+def test_board_has_no_critical_accessibility_violations(page) -> None:
+    assert not critical_violations(page)
+
+    db.session.get(Card, 2).archived_at = current_time()
+    db.session.commit()
+    page.reload()
+    page.get_by_text("Archived cards (1)").click()
+    expect(page.get_by_role("button", name="Restore")).to_be_visible()
+    assert not critical_violations(page)
