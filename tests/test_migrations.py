@@ -35,7 +35,11 @@ def _insert_sample_rows() -> None:
         text("INSERT INTO boards VALUES (1, 'Backlog', :now, :now)"), {"now": now}
     )
     db.session.execute(
-        text("INSERT INTO columns VALUES (1, 1, 'To Do', 1024, NULL, :now, :now)"),
+        text(
+            "INSERT INTO columns (id, board_id, name, position, created_at, updated_at)"
+            " VALUES (1, 1, 'To Do', 1024, :now, :now),"
+            " (2, 1, 'Done', 2048, :now, :now)"
+        ),
         {"now": now},
     )
     db.session.execute(
@@ -77,7 +81,17 @@ def test_upgrade_preserves_existing_data(file_app) -> None:
 
     upgrade()
 
-    assert (_count("boards"), _count("columns"), _count("cards")) == (1, 1, 1)
+    assert (_count("boards"), _count("columns"), _count("cards")) == (1, 2, 1)
+
+
+def test_upgrade_marks_the_done_column(file_app) -> None:
+    upgrade(revision=LABELS_REVISION)
+    _insert_sample_rows()
+
+    upgrade()
+
+    rows = db.session.execute(text("SELECT name, is_done FROM columns ORDER BY id"))
+    assert rows.all() == [("To Do", 0), ("Done", 1)]
 
 
 def test_downgrade_preserves_cards(file_app) -> None:
@@ -86,4 +100,4 @@ def test_downgrade_preserves_cards(file_app) -> None:
 
     downgrade(revision=LABELS_REVISION)
 
-    assert (_count("boards"), _count("columns"), _count("cards")) == (1, 1, 1)
+    assert (_count("boards"), _count("columns"), _count("cards")) == (1, 2, 1)

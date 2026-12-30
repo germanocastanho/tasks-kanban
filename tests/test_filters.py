@@ -113,3 +113,15 @@ def test_overdue_follows_local_time(client, timezone, hours, overdue):
     response = client.get("/boards/1?overdue=1")
 
     assert (b"Local task" in response.data) is overdue
+
+
+def test_cards_in_done_columns_are_not_overdue(client):
+    client.post(
+        "/columns/1/cards", data={"title": "Late task", "due_at": "2026-01-01T09:00"}
+    )
+    assert b"badge-overdue" in client.get("/boards/1").data
+
+    client.post("/columns/1/done", data={"done": "1"})
+
+    assert b"badge-overdue" not in client.get("/boards/1").data
+    assert b"Late task" not in client.get("/boards/1?overdue=1").data

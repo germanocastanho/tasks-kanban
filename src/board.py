@@ -25,7 +25,11 @@ def ensure_board() -> Board:
     if board is None:
         board = Board(name=BOARD_NAME)
         board.columns = [
-            BoardColumn(name=name, position=(index + 1) * POSITION_GAP)
+            BoardColumn(
+                name=name,
+                position=(index + 1) * POSITION_GAP,
+                is_done=name == "Done",
+            )
             for index, name in enumerate(DEFAULT_COLUMNS)
         ]
         db.session.add(board)

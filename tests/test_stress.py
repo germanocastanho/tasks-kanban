@@ -87,6 +87,7 @@ def test_nonexistent_ids_return_404_not_500(client, app):
         "/cards/99999/restore",
         "/cards/99999/move",
         "/columns/99999/update",
+        "/columns/99999/done",
     ):
         response = client.post(path, data={"title": "x"})
         assert response.status_code == 404, f"{path} returned {response.status_code}"

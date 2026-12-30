@@ -98,6 +98,9 @@
       updateCounts();
       card.querySelector(".keyboard-move-form select").value =
         targetList.dataset.columnId;
+      card
+        .querySelector(".badge-due")
+        ?.classList.toggle("badge-overdue", result.overdue);
       status.textContent = result.message || messages.moved;
     } catch (error) {
       restoreSnapshot(snapshot);

@@ -42,6 +42,28 @@ def test_column_can_be_renamed_and_reordered(client, app) -> None:
         assert columns[1].name == "Starting"
 
 
+def test_any_column_can_be_marked_as_done(client) -> None:
+    def done_columns() -> list[str]:
+        columns = db.session.scalar(select(Board)).columns
+        return [column.name for column in columns if column.is_done]
+
+    assert done_columns() == ["Done"]
+
+    for _ in range(2):
+        response = client.post("/columns/1/done", data={"done": "1"})
+        assert response.status_code == 303
+        assert done_columns() == ["To Do", "Done"]
+
+    client.post("/columns/3/done", data={"done": "0"})
+    assert done_columns() == ["To Do"]
+
+
+def test_unknown_done_state_is_rejected(client) -> None:
+    assert client.post("/columns/3/done", data={"done": "yes"}).status_code == 422
+    assert client.post("/columns/3/done").status_code == 422
+    assert db.session.get(BoardColumn, 3).is_done
+
+
 def test_column_creation_and_deletion_are_unavailable(client, app) -> None:
     board_id, column_id, _ = _get_board_ids(app)
 

@@ -147,6 +147,24 @@ def test_json_move_between_columns_persists_and_checks_stale_order(
         assert len(source_cards) == 2
 
 
+def test_json_move_reports_the_overdue_state(client) -> None:
+    client.post(
+        "/columns/1/cards", data={"title": "Late", "due_at": "2026-01-01T09:00"}
+    )
+
+    for column_id, overdue in ((3, False), (1, True)):
+        response = client.post(
+            "/cards/1/move",
+            json={
+                "target_column_id": column_id,
+                "target_index": 0,
+                "expected_source_card_ids": [1],
+                "expected_target_card_ids": [],
+            },
+        )
+        assert response.get_json()["overdue"] is overdue
+
+
 def test_keyboard_move_reorders_and_moves_between_columns(client, app) -> None:
     _, source_id, card_ids = create_board_with_cards(client, app)
     with app.app_context():

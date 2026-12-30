@@ -424,6 +424,12 @@ textarea {
   background: var(--surface);
 }
 
+.icon-button[aria-pressed="true"],
+.icon-button[aria-pressed="true"]:hover {
+  color: var(--on-accent);
+  background: var(--accent);
+}
+
 .column-rename-form {
   display: flex;
   gap: 0.35rem;
@@ -644,6 +650,20 @@ textarea {
   clip-path: inset(50%);
 }
 
+@media (max-width: 1040px) {
+  .column-dot {
+    display: none;
+  }
+
+  .column-controls form {
+    gap: 0;
+  }
+
+  .column-controls .icon-button {
+    width: 24px;
+  }
+}
+
 @media (max-width: 640px) {
   .topbar {
     min-height: 58px;
@@ -729,13 +749,6 @@ textarea {
   color: var(--surface);
   border: 1px solid var(--danger);
   animation: pulse 2s infinite;
-}
-
-.badge-wip {
-  background: var(--danger-soft);
-  color: var(--danger);
-  border: 1px solid var(--border);
-  margin-left: 0.5rem;
 }
 
 .card-meta {

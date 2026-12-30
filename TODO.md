@@ -30,7 +30,7 @@
 - [ ] Standardize validation and HTTP contracts.
   - Return `409` when an edit is based on an outdated card.
   - Return `404` instead of `500` for identifiers beyond the SQLite integer range.
-- [ ] Give columns an explicit completion state.
+- [x] Give columns an explicit completion state.
   - Let the user mark a column as done, regardless of its name or position.
   - Stop treating cards in that column as overdue.
   - Drop the unused `wip_limit` field and badge in the same migration.
@@ -173,7 +173,7 @@
   - Define one command for test, build, checksum, and artifact inspection.
   - Keep build configuration under version control.
 - [ ] Configure consistent lint and format settings.
-  - Enforce the 88-character limit with `E501`; 44 docstrings in `src/` exceed it.
+  - Enforce the 88-character limit with `E501`; 42 docstrings in `src/` exceed it.
   - Add new rules deliberately instead of with broad suppressions.
 
 ## Release

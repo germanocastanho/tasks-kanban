@@ -326,6 +326,20 @@ def update_column(column_id: int) -> ResponseReturnValue:
     return redirect(url_for("main.show_board", board_id=column.board_id), code=303)
 
 
+@main.post("/columns/<int:column_id>/done")
+def mark_done(column_id: int) -> ResponseReturnValue:
+    """Marks a column as done (`1`) or not done (`0`), rejecting unknown values."""
+
+    column = get_column_or_404(column_id)
+    done = request.form.get("done")
+    if done not in {"0", "1"}:
+        abort(422)
+    column.is_done = done == "1"
+    db.session.commit()
+    flash(_("Column updated."), "success")
+    return redirect(url_for("main.show_board", board_id=column.board_id), code=303)
+
+
 @main.post("/columns/<int:column_id>/move")
 def move_column(column_id: int) -> ResponseReturnValue:
     """Swaps the position of a column with its adjacent neighbor in the requested direction, returning a validation error when the column is already at the boundary."""
@@ -475,6 +489,7 @@ def move_card(card_id: int) -> ResponseReturnValue:
     return (
         jsonify(
             message=_("Card moved."),
+            overdue=card.is_overdue,
             source_count=len(source_after),
             target_count=len(target_after),
         ),

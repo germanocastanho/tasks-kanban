@@ -61,6 +61,10 @@ PORTUGUESE = {
     "Invalid JSON body.": "Corpo JSON inválido.",
     "Invalid movement data.": "Dados de movimento inválidos.",
     "Low": "Baixa",
+    "Mark as done: its cards are never overdue": (
+        "Marcar como concluída: seus cartões nunca ficam atrasados"
+    ),
+    "Mark {name} as done": "Marcar a coluna {name} como concluída",
     "Medium": "Média",
     "Move": "Mover",
     "Move {name} to the left": "Mover a coluna {name} para a esquerda",

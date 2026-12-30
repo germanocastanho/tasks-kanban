@@ -34,17 +34,18 @@
                   aria-label="{{ _('Cards: {count}', count=active_cards|length) }}">
               {{ active_cards|length }}
             </span>
-            {% if column.wip_limit and active_cards|length >= column.wip_limit %}
-              <span class="badge badge-wip" title="WIP limit exceeded">WIP exceeded</span>
-            {% elif column.wip_limit %}
-              <span class="badge badge-wip" title="WIP limit: {{ column.wip_limit }}">
-                {{ active_cards|length }}/{{ column.wip_limit }}
-              </span>
-            {% endif %}
           </div>
           <div class="column-controls">
             <form method="post" action="{{ url_for('main.move_column', column_id=column.id) }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="icon-button" type="submit" name="done"
+                      value="{{ 0 if column.is_done else 1 }}"
+                      formaction="{{ url_for('main.mark_done', column_id=column.id) }}"
+                      aria-label="{{ _('Mark {name} as done', name=name) }}"
+                      aria-pressed="{{ 'true' if column.is_done else 'false' }}"
+                      title="{{ _('Mark as done: its cards are never overdue') }}">
+                ✓
+              </button>
               <button class="icon-button" name="direction" value="up" type="submit"
                       aria-label="{{ _('Move {name} to the left', name=name) }}"
                       {% if loop.first %}disabled{% endif %}>←</button>

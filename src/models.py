@@ -47,7 +47,7 @@ class Board(db.Model):
 
 
 class BoardColumn(db.Model):
-    """Represents a column within a board, identified by name, position, optional WIP limit, and timestamps, holding the cards assigned to that column in ordered fashion."""
+    """Represents a board column that holds ordered cards and can be marked as done."""
 
     __tablename__ = "columns"
     __table_args__ = (Index("ix_columns_board_position", "board_id", "position"),)
@@ -58,7 +58,7 @@ class BoardColumn(db.Model):
     )
     name: Mapped[str] = mapped_column(String(80), nullable=False)
     position: Mapped[int] = mapped_column(nullable=False, default=1024)
-    wip_limit: Mapped[int | None] = mapped_column(nullable=True)
+    is_done: Mapped[bool] = mapped_column(nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=current_time, nullable=False
     )
@@ -130,12 +130,12 @@ class Card(db.Model):
 
     @property
     def is_overdue(self) -> bool:
-        """Returns True when an unarchived card is past its due date.
+        """Returns True when an active card outside done columns is past its due date.
 
         Due dates are local wall-clock times, unlike the UTC timestamps.
         """
 
-        if self.due_at is None or self.archived_at is not None:
+        if self.due_at is None or self.archived_at is not None or self.column.is_done:
             return False
         return datetime.now() > self.due_at
 
