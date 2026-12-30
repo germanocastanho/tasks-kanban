@@ -77,6 +77,7 @@
                       title="{{ _('Drag to reorder') }}">⠿</button>
               <form method="post" action="{{ url_for('main.update_card', card_id=card.id) }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="version" value="{{ card.version }}">
                 <label class="sr-only" for="card-{{ card.id }}-title">
                   {{ _("Card title") }}
                 </label>

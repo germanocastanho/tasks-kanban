@@ -56,8 +56,11 @@ def test_valid_due_date_is_stored(client, column_id) -> None:
     assert (card.due_at.year, card.due_at.month, card.due_at.day) == (2027, 1, 31)
 
 
-def test_missing_board_returns_404(client) -> None:
-    assert client.get("/boards/999").status_code == 404
+@pytest.mark.parametrize("row_id", [999, 2**63 - 1, 2**63])
+def test_unknown_identifiers_return_404(client, row_id) -> None:
+    assert client.get(f"/boards/{row_id}").status_code == 404
+    assert client.post(f"/cards/{row_id}/archive").status_code == 404
+    assert client.post(f"/columns/{row_id}/update").status_code == 404
 
 
 def test_json_errors_have_json_body(client) -> None:

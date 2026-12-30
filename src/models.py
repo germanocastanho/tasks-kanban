@@ -6,6 +6,7 @@ Licensed under the GNU GPL v3.0
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from hashlib import sha256
 
 from sqlalchemy import DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -138,6 +139,19 @@ class Card(db.Model):
         if self.due_at is None or self.archived_at is not None or self.column.is_done:
             return False
         return datetime.now() > self.due_at
+
+    @property
+    def version(self) -> str:
+        """Identifies the editable content, which moving the card does not change."""
+
+        content = (
+            self.title,
+            self.description_markdown,
+            self.priority,
+            self.assignee_text,
+            self.due_at,
+        )
+        return sha256(repr(content).encode()).hexdigest()
 
 
 class Preference(db.Model):

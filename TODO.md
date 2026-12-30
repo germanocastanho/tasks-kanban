@@ -27,7 +27,7 @@
 - [x] Remove duplicate and nondeterministic board initialization.
 - [x] Define SQLite data integrity and recovery.
 - [x] Complete and validate Alembic migrations.
-- [ ] Standardize validation and HTTP contracts.
+- [x] Standardize validation and HTTP contracts.
   - Return `409` when an edit is based on an outdated card.
   - Return `404` instead of `500` for identifiers beyond the SQLite integer range.
 - [x] Give columns an explicit completion state.
@@ -106,6 +106,7 @@
   - Make drag-and-drop work on a filtered board instead of failing with `409`.
 - [ ] Make errors and feedback recoverable.
   - Keep typed values after a rejected form and show each error beside its field.
+  - Warn about a newer card also when a page reload brings typed text back.
   - Replace the archive confirmation with an undo action.
   - Return focus and scroll position to the affected card after each action.
   - Style and translate error pages, and link them back to the board.
@@ -172,7 +173,7 @@
   - Define one command for test, build, checksum, and artifact inspection.
   - Keep build configuration under version control.
 - [ ] Configure consistent lint and format settings.
-  - Enforce the 88-character limit with `E501`; 40 docstrings in `src/` exceed it.
+  - Enforce the 88-character limit with `E501`; 39 docstrings in `src/` exceed it.
   - Add new rules deliberately instead of with broad suppressions.
 
 ## Release

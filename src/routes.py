@@ -5,6 +5,7 @@ Licensed under the GNU GPL v3.0
 
 from collections.abc import Mapping
 from datetime import datetime
+from functools import partial
 
 from flask import (
     Blueprint,
@@ -20,6 +21,7 @@ from flask import (
 )
 from flask.typing import ResponseReturnValue
 from sqlalchemy import select
+from werkzeug.routing import IntegerConverter
 
 from src.board import DEFAULT_COLUMNS, POSITION_GAP, ensure_board
 from src.db import db
@@ -389,10 +391,17 @@ def create_card(column_id: int) -> ResponseReturnValue:
 
 @main.post("/cards/<int:card_id>/update")
 def update_card(card_id: int) -> ResponseReturnValue:
-    """Updates an existing card's title, description, priority, assignee, and due date after validating all inputs, returning a validation error when any field is invalid."""
+    """Saves the card form, unless it is invalid or the card has changed since."""
 
     card = get_card_or_404(card_id)
     fields, errors = parse_card_form(request.form)
+    # A double click sends the same edit twice, which is not a conflict.
+    is_new = any(getattr(card, name) != value for name, value in fields.items())
+    if is_new and request.form.get("version", card.version) != card.version:
+        message = _(
+            "Not saved: this card changed in the meantime. Go back to copy your text."
+        )
+        return render_board(card.board, status=409, errors={"version": message})
     if errors:
         return render_board(card.board, status=422, errors=errors)
 
@@ -500,4 +509,6 @@ def move_card(card_id: int) -> ResponseReturnValue:
 def register_routes(app: Flask) -> None:
     """Registers the main application blueprint containing all Kanban routes with the Flask application instance."""
 
+    # SQLite cannot store larger integers, so such an address matches no route.
+    app.url_map.converters["int"] = partial(IntegerConverter, max=2**63 - 1)
     app.register_blueprint(main)

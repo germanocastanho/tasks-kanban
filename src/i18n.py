@@ -74,6 +74,10 @@ PORTUGUESE = {
     "Moving card.": "Movendo o cartão.",
     "New card description": "Descrição do novo cartão",
     "New card title": "Título do novo cartão",
+    "Not saved: this card changed in the meantime. Go back to copy your text.": (
+        "Nada foi salvo: este cartão mudou depois que você abriu a página. "
+        "Volte à página anterior para copiar seu texto."
+    ),
     "Organize work, one task at a time.": (
         "Organize o trabalho, uma tarefa de cada vez."
     ),

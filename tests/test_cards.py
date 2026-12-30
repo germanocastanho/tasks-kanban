@@ -1,3 +1,6 @@
+import re
+
+import pytest
 from sqlalchemy import select
 
 from src.db import db
@@ -88,6 +91,57 @@ def test_card_content_is_escaped_and_archived_cards_are_not_counted(
     board_response = client.get(f"/boards/{board_id}")
     assert b"Updated task" not in board_response.data
     assert b"Archived cards" in board_response.data
+
+
+@pytest.fixture
+def open_form(client) -> dict[str, str]:
+    client.post("/columns/1/cards", data={"title": "Original"})
+    page = client.get("/boards/1").text
+    version = re.search(r'name="version" value="(\w+)"', page).group(1)
+    return {"title": "Original", "version": version}
+
+
+@pytest.mark.parametrize(
+    "other_tab",
+    [
+        {"title": "Other"},
+        {"description": "Other"},
+        {"priority": "high"},
+        {"assignee_text": "Other"},
+        {"due_at": "2027-01-31T09:30"},
+    ],
+)
+def test_outdated_edit_is_rejected(client, open_form, other_tab) -> None:
+    client.post("/cards/1/update", data={"title": "Original", **other_tab})
+
+    for title in ("Mine", ""):
+        response = client.post("/cards/1/update", data={**open_form, "title": title})
+        assert response.status_code == 409
+        assert "Not saved" in response.text
+
+    assert db.session.get(Card, 1).title != "Mine"
+
+
+def test_saving_the_same_edit_twice_is_not_a_conflict(client, open_form) -> None:
+    edit = {
+        **open_form,
+        "title": "New",
+        "description": "One\r\nTwo",
+        "assignee_text": "Ana",
+        "due_at": "2027-01-31T09:30",
+    }
+
+    for _ in range(2):
+        assert client.post("/cards/1/update", data=edit).status_code == 303
+
+
+def test_card_moved_after_opening_can_be_saved(client, open_form) -> None:
+    client.post("/cards/1/move", data={"target_column_id": "2"})
+
+    response = client.post("/cards/1/update", data={**open_form, "title": "New"})
+
+    assert response.status_code == 303
+    assert db.session.get(Card, 1).title == "New"
 
 
 def test_preview_is_hidden_without_description(client) -> None:
