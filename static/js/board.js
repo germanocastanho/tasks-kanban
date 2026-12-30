@@ -9,6 +9,7 @@
   const sortables = [];
   let dragSnapshot;
   let statusTimer;
+  let submitted;
   let moves = Promise.resolve();
 
   document.addEventListener("submit", (event) => {
@@ -21,7 +22,21 @@
     } else if (form.closest(".card-keyboard-controls") && !isFiltered) {
       event.preventDefault();
       moves = moves.finally(() => moveCard(form, event.submitter));
+    } else {
+      submitted = form;
     }
+  });
+
+  window.addEventListener("beforeunload", (event) => {
+    const fields = document.querySelectorAll(
+      "main :is(input, textarea), .card-form select",
+    );
+    for (const field of fields) {
+      if (field.form !== submitted && isUnsaved(field)) {
+        event.preventDefault();
+      }
+    }
+    submitted = null;
   });
 
   if (!status) {
@@ -36,6 +51,12 @@
   if (!window.Sortable) {
     status.textContent = messages.notLoaded;
     return;
+  }
+
+  function isUnsaved(field) {
+    return field.options
+      ? !field.selectedOptions[0].defaultSelected
+      : field.validity.badInput || field.value !== field.defaultValue;
   }
 
   function showStatus(text) {

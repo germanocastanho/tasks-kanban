@@ -297,6 +297,106 @@ def test_message_stays_in_view_for_a_while(page) -> None:
     expect(status).to_be_empty()
 
 
+@pytest.fixture
+def questions(page) -> list[str]:
+    """Lists the questions asked. Agrees to archive, but not to lose typed text."""
+
+    asked = []
+
+    def answer(dialog) -> None:
+        asked.append(dialog.type)
+        if dialog.type == "confirm":
+            dialog.accept()
+        else:
+            dialog.dismiss()
+
+    page.on("dialog", answer)
+    return asked
+
+
+def test_unsaved_text_asks_before_leaving(page, questions) -> None:
+    language = page.get_by_role("button", name="PT")
+    card = page.locator(FIRST)
+    fields = [
+        card.get_by_label("Card title"),
+        card.get_by_label("Card description"),
+        page.get_by_label("New card title").first,
+        page.get_by_label("Rename column").first,
+    ]
+    for field in fields:
+        saved = field.input_value()
+        field.fill("Not saved yet")
+        with page.expect_event("dialog"):
+            language.click()
+        expect(field).to_have_value("Not saved yet")
+        field.fill(saved)
+    card.get_by_label("Priority").select_option("High")
+    with page.expect_event("dialog"):
+        language.click()
+    expect(card.get_by_label("Priority")).to_have_value("high")
+    assert questions == ["beforeunload"] * 5
+
+    card.get_by_label("Card description").fill("Two\nlines")
+    card.get_by_role("button", name="Save card").click()
+    expect(page.get_by_text("Card updated.")).to_be_visible()
+    card.get_by_label("Destination column").select_option("2")
+    language.click()
+    expect(page.locator("html")).to_have_attribute("lang", "pt")
+    assert len(questions) == 5
+
+
+def test_sending_a_form_asks_only_about_the_others(page, questions) -> None:
+    card = page.locator(FIRST)
+    title = card.get_by_label("Card title")
+    new_title = page.get_by_label("New card title").first
+    title.fill("Not saved yet")
+    with page.expect_event("dialog", lambda dialog: dialog.type == "beforeunload"):
+        card.get_by_role("button", name="Archive").click()
+    expect(title).to_have_value("Not saved yet")
+    new_title.fill("Buy cables")
+    with page.expect_event("dialog"):
+        new_title.press("Enter")
+    title.fill("Define goals")
+    with page.expect_event("dialog"):
+        page.get_by_role("link", name="Tasks Kanban").click()
+    assert questions == ["confirm"] + ["beforeunload"] * 3
+
+    new_title.press("Enter")
+    expect(page.get_by_text("Card created.")).to_be_visible()
+    assert len(questions) == 4
+
+
+def test_half_typed_date_asks_before_leaving(page, questions) -> None:
+    due_date = page.locator(FIRST).get_by_label("Due date")
+    due_date.press_sequentially("0131")
+    with page.expect_event("dialog"):
+        page.get_by_role("button", name="PT").click()
+    expect(page.locator("html")).to_have_attribute("lang", "en")
+
+
+def test_saved_date_keeps_a_short_year(page, questions) -> None:
+    card = page.locator(FIRST)
+    card.get_by_label("Due date").fill("0026-01-31T09:30")
+    card.get_by_role("button", name="Save card").click()
+    expect(page.get_by_text("Card updated.")).to_be_visible()
+
+    expect(card.get_by_label("Due date")).to_have_value("0026-01-31T09:30")
+    page.get_by_role("button", name="PT").click()
+    expect(page.locator("html")).to_have_attribute("lang", "pt")
+    assert not questions
+
+
+def test_typed_text_does_not_come_back_to_a_newer_card(page) -> None:
+    title = page.locator(FIRST).get_by_label("Card title")
+    title.fill("Old text")
+    page.goto("/boards/1?q=none")
+    db.session.get(Card, 1).title = "Other tab"
+    db.session.commit()
+    page.go_back()
+
+    expect(title).to_have_value("Other tab")
+
+
 def test_archiving_asks_first(page) -> None:
     page.locator(FIRST).get_by_role("button", name="Save card").click()
     expect(page.get_by_text("Card updated.")).to_be_visible()
