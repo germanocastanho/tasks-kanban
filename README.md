@@ -39,6 +39,7 @@ tasks-kanban/
 
 - Python 3.13+ installed on your machine
 - Dependency manager `uv` (optional)
+- Google Chrome, used only by the tests
 
 # ⚙️ Local Installation
 
