@@ -1,10 +1,41 @@
 import re
 import time
 
+import pytest
 from itsdangerous import TimestampSigner
 
 from src.db import db
 from src.models import Card
+
+INLINE_CODE = re.compile(
+    r"<script(?![^>]*(?: src=|application/json))|<style|\s(?:on\w+|style)="
+)
+
+
+@pytest.mark.parametrize(
+    ("host", "status"),
+    [
+        ("localhost", 200),
+        ("127.0.0.1:5000", 200),
+        ("example.com", 400),
+        ("127.0.0.1.example.com:5000", 400),
+    ],
+)
+def test_only_local_hosts_are_accepted(client, host, status) -> None:
+    response = client.get("/boards/1", base_url=f"http://{host}")
+
+    assert response.status_code == status
+
+
+def test_pages_send_a_security_policy_and_follow_it(client) -> None:
+    client.post("/columns/1/cards", data={"title": "Task", "description": "Text"})
+
+    page = client.get("/boards/1")
+    missing = client.get("/boards/2")
+
+    for response in (page, missing):
+        assert "default-src 'self'" in response.headers["Content-Security-Policy"]
+    assert INLINE_CODE.findall(page.text) == []
 
 
 def test_post_without_csrf_token_is_rejected(app, client) -> None:

@@ -42,6 +42,7 @@ class Config:
     SECRET_KEY = os.getenv("SECRET_KEY")
     SQLALCHEMY_DATABASE_URI = database_uri(user_data_dir())
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    TRUSTED_HOSTS = ("127.0.0.1", "localhost")
     WTF_CSRF_TIME_LIMIT = None
 
 

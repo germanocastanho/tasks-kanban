@@ -29,6 +29,11 @@ Uses an in-memory SQLite database, a fixed secret key, and disables CSRF protect
 Debug mode and the reloader are always off. Startup fails when `SECRET_KEY` is
 missing. The database defaults to the per-user data folder.
 
+### Local Access
+
+The board answers only at `127.0.0.1` and `localhost`. Any other host name gets a `400`
+error, so that a website cannot reach the board through DNS rebinding.
+
 ### Data Folder
 
 Without `DATA_DIR`, production stores data in the operating system's user folder:

@@ -39,7 +39,7 @@
   - Support fenced code blocks and lists that directly follow a paragraph.
   - Strip `id` and `class` attributes from card descriptions.
   - Show images as links, so the board never contacts another site by itself.
-- [ ] Harden the local HTTP surface.
+- [x] Harden the local HTTP surface.
   - Accept only local hosts through `TRUSTED_HOSTS` to block DNS rebinding.
   - Send a Content Security Policy and remove inline event handlers.
 
@@ -172,7 +172,7 @@
   - Define one command for test, build, checksum, and artifact inspection.
   - Keep build configuration under version control.
 - [ ] Configure consistent lint and format settings.
-  - Enforce the 88-character limit with `E501`; 42 docstrings in `src/` exceed it.
+  - Enforce the 88-character limit with `E501`; 40 docstrings in `src/` exceed it.
   - Add new rules deliberately instead of with broad suppressions.
 
 ## Release

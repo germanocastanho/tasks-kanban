@@ -6,7 +6,7 @@ Licensed under the GNU GPL v3.0
 import os
 
 from alembic.script import ScriptDirectory
-from flask import Flask, jsonify, request
+from flask import Flask, Response, jsonify, request
 from flask.typing import ResponseReturnValue
 from flask_migrate import Migrate
 from flask_wtf.csrf import CSRFProtect
@@ -23,6 +23,9 @@ from src.routes import register_routes
 from src.utils import render_markdown
 
 MIGRATIONS_DIR = BASE_DIR / "migrations"
+SECURITY_POLICY = (
+    "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+)
 
 migrate = Migrate(directory=str(MIGRATIONS_DIR))
 csrf = CSRFProtect()
@@ -52,6 +55,15 @@ def register_error_handlers(app: Flask) -> None:
         return handle_http_error(
             InternalServerError(_("The change could not be saved. Try again."))
         )
+
+
+def register_security_policy(app: Flask) -> None:
+    """Tells browsers to load and run only the files that this application serves."""
+
+    @app.after_request
+    def add_policy(response: Response) -> Response:
+        response.headers["Content-Security-Policy"] = SECURITY_POLICY
+        return response
 
 
 def register_probes(app: Flask) -> None:
@@ -100,7 +112,11 @@ def register_commands(app: Flask) -> None:
 
 
 def create_app(config_object: type[Config] | None = None) -> Flask:
-    """Builds the Flask application: loads the configuration selected by APP_ENV (or the given class), validates it, wires the extensions, routes, error handlers, probes, and CLI commands, and creates the database folder when needed."""
+    """Builds the Flask application.
+
+    Loads the configuration selected by APP_ENV (or the given class), validates it,
+    wires every part below, and creates the database folder when needed.
+    """
 
     app = Flask(__name__, template_folder="../templates", static_folder="../static")
     app.config.from_object(config_object or get_config())
@@ -113,6 +129,7 @@ def create_app(config_object: type[Config] | None = None) -> Flask:
     csrf.init_app(app)
     register_routes(app)
     register_error_handlers(app)
+    register_security_policy(app)
     register_probes(app)
     register_commands(app)
 
