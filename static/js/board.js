@@ -1,21 +1,30 @@
 (() => {
+  const messages = JSON.parse(
+    document.getElementById("board-messages").textContent,
+  );
   const lists = Array.from(document.querySelectorAll("[data-card-list]"));
   const status = document.getElementById("card-move-status");
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+
+  for (const form of document.querySelectorAll("[data-confirm]")) {
+    form.addEventListener("submit", (event) => {
+      if (!window.confirm(form.dataset.confirm)) {
+        event.preventDefault();
+      }
+    });
+  }
 
   if (!status) {
     return;
   }
 
   if (!lists.length || !csrfToken) {
-    status.textContent =
-      "Drag-and-drop movement was not initialized. Use the keyboard controls.";
+    status.textContent = messages.notInitialized;
     return;
   }
 
   if (!window.Sortable) {
-    status.textContent =
-      "Drag-and-drop support did not load. Use the keyboard controls.";
+    status.textContent = messages.notLoaded;
     return;
   }
 
@@ -35,7 +44,7 @@
         count.textContent = String(list.children.length);
         count.setAttribute(
           "aria-label",
-          `${list.children.length} cards`,
+          messages.count.replace("{count}", list.children.length),
         );
       }
     }
@@ -69,7 +78,7 @@
     for (const sortable of sortables) {
       sortable.option("disabled", true);
     }
-    status.textContent = "Saving the new position…";
+    status.textContent = messages.saving;
 
     try {
       const response = await fetch(card.dataset.moveUrl, {
@@ -83,19 +92,18 @@
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) {
-        throw new Error(result.error || "Could not move the card.");
+        throw new Error(result.error || messages.failed);
       }
 
       updateCounts();
       card.querySelector(".keyboard-move-form select").value =
         targetList.dataset.columnId;
-      status.textContent = result.message || "Card moved.";
+      status.textContent = result.message || messages.moved;
     } catch (error) {
       restoreSnapshot(snapshot);
-      status.textContent =
-        error instanceof Error
-          ? `${error.message} The previous position was restored.`
-          : "Could not move the card. The previous position was restored.";
+      const reason =
+        error instanceof TypeError ? messages.failed : error.message;
+      status.textContent = `${reason} ${messages.restored}`;
     } finally {
       for (const sortable of sortables) {
         sortable.option("disabled", false);
@@ -129,7 +137,7 @@
               ]),
             ),
           };
-          status.textContent = "Moving card.";
+          status.textContent = messages.moving;
         },
         onEnd: persistMove,
       }),

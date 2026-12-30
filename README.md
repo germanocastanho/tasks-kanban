@@ -10,6 +10,7 @@ Python, Flask, Jinja, and SQLite, it keeps every piece of data on your own machi
 - **Card management**: create, edit, archive, and restore cards.
 - **Card ordering**: drag cards between columns to reorder and move them.
 - **Local persistence**: SQLite database with automatic backups before migrations.
+- **Two languages**: English and Portuguese interface, in light and dark themes.
 
 # 📐 Architecture
 

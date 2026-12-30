@@ -18,6 +18,7 @@ from src.backup import backup_database
 from src.board import ensure_board, seed_sample_cards
 from src.config import BASE_DIR, Config, get_config, validate_config
 from src.db import database_file, db
+from src.i18n import _, language
 from src.routes import register_routes
 from src.utils import render_markdown
 
@@ -41,12 +42,15 @@ def register_error_handlers(app: Flask) -> None:
         db.session.rollback()
         cause = str(getattr(error, "orig", ""))
         if cause.startswith("no such"):
-            message = "The database is missing or outdated. Run `make upgrade`."
-            app.logger.error("%s (%s)", message, cause)
-            return handle_http_error(ServiceUnavailable(message))
+            app.logger.error("Outdated database, run `make upgrade` (%s)", cause)
+            return handle_http_error(
+                ServiceUnavailable(
+                    _("The database is missing or outdated. Run `make upgrade`.")
+                )
+            )
         app.logger.exception("Database operation failed")
         return handle_http_error(
-            InternalServerError("The change could not be saved. Try again.")
+            InternalServerError(_("The change could not be saved. Try again."))
         )
 
 
@@ -118,6 +122,6 @@ def create_app(config_object: type[Config] | None = None) -> Flask:
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
 
     app.jinja_env.filters["render_markdown"] = render_markdown
-    app.jinja_env.globals["getattr"] = getattr
+    app.jinja_env.globals.update(_=_, getattr=getattr, language=language)
 
     return app

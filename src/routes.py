@@ -21,8 +21,9 @@ from flask import (
 from flask.typing import ResponseReturnValue
 from sqlalchemy import select
 
-from src.board import POSITION_GAP, ensure_board
+from src.board import DEFAULT_COLUMNS, POSITION_GAP, ensure_board
 from src.db import db
+from src.i18n import LANGUAGES, _
 from src.models import Board, BoardColumn, Card, Preference, current_time
 
 main = Blueprint("main", __name__)
@@ -32,7 +33,7 @@ DESCRIPTION_MAX = 10_000
 ASSIGNEE_MAX = 120
 PRIORITIES = ("low", "medium", "high")
 DUE_FORMAT = "%Y-%m-%dT%H:%M"
-PREFERENCES = {"theme": ("light", "dark")}
+PREFERENCES = {"language": LANGUAGES, "theme": ("light", "dark")}
 
 
 def get_column_or_404(column_id: int) -> BoardColumn:
@@ -51,6 +52,13 @@ def get_card_or_404(card_id: int) -> Card:
     if card is None:
         abort(404)
     return card
+
+
+@main.app_template_filter()
+def column_name(column: BoardColumn) -> str:
+    """Translates a default column name, and leaves a renamed column as typed."""
+
+    return _(column.name) if column.name in DEFAULT_COLUMNS else column.name
 
 
 def render_board(
@@ -81,22 +89,24 @@ def parse_card_form(form: Mapping[str, str]) -> tuple[dict, dict[str, str]]:
     errors = {}
     title = valid_text(form.get("title", ""), TITLE_MAX)
     if title is None:
-        errors["title"] = f"Enter a valid title with up to {TITLE_MAX} characters."
+        errors["title"] = _(
+            "Enter a valid title with up to {max} characters.", max=TITLE_MAX
+        )
 
     description = form.get("description", "").strip()
     if len(description) > DESCRIPTION_MAX:
-        errors["description"] = (
-            f"Enter a description with up to {DESCRIPTION_MAX:,} characters."
+        errors["description"] = _(
+            "Enter a description with up to {max:,} characters.", max=DESCRIPTION_MAX
         )
 
     priority = form.get("priority", "medium").strip()
     if priority not in PRIORITIES:
-        errors["priority"] = "Choose a low, medium, or high priority."
+        errors["priority"] = _("Choose a low, medium, or high priority.")
 
     assignee = form.get("assignee_text", "").strip() or None
     if assignee and len(assignee) > ASSIGNEE_MAX:
-        errors["assignee_text"] = (
-            f"Enter an assignee with up to {ASSIGNEE_MAX} characters."
+        errors["assignee_text"] = _(
+            "Enter an assignee with up to {max} characters.", max=ASSIGNEE_MAX
         )
 
     due_text = form.get("due_at", "").strip()
@@ -105,7 +115,7 @@ def parse_card_form(form: Mapping[str, str]) -> tuple[dict, dict[str, str]]:
         try:
             due_at = datetime.strptime(due_text, DUE_FORMAT)
         except ValueError:
-            errors["due_at"] = "Enter a valid due date and time."
+            errors["due_at"] = _("Enter a valid due date and time.")
 
     fields = {
         "title": title,
@@ -208,12 +218,12 @@ def move_card_from_form(card: Card) -> ResponseReturnValue:
     if target.id == card.column_id:
         max_index -= 1
     if target_index < 0 or target_index > max_index:
-        flash("The card is already in this position.", "error")
+        flash(_("The card is already in this position."), "error")
         return redirect(url_for("main.show_board", board_id=board.id), code=303)
 
     move_card_to_index(card, target, target_index)
     db.session.commit()
-    flash("Card moved.", "success")
+    flash(_("Card moved."), "success")
     return redirect(url_for("main.show_board", board_id=board.id), code=303)
 
 
@@ -305,12 +315,14 @@ def update_column(column_id: int) -> ResponseReturnValue:
         return render_board(
             column.board,
             status=422,
-            errors={"column_name": "Enter a name with up to 80 characters."},
+            errors={"column_name": _("Enter a name with up to 80 characters.")},
         )
 
-    column.name = name
+    # A translated default name sent back unchanged must stay a default.
+    if name != column_name(column):
+        column.name = name
     db.session.commit()
-    flash("Column updated.", "success")
+    flash(_("Column updated."), "success")
     return redirect(url_for("main.show_board", board_id=column.board_id), code=303)
 
 
@@ -330,7 +342,7 @@ def move_column(column_id: int) -> ResponseReturnValue:
         return render_board(
             column.board,
             status=422,
-            errors={"column_order": "The column is already in this position."},
+            errors={"column_order": _("The column is already in this position.")},
         )
 
     neighbor = columns[neighbor_index]
@@ -357,7 +369,7 @@ def create_card(column_id: int) -> ResponseReturnValue:
     )
     db.session.add(card)
     db.session.commit()
-    flash("Card created.", "success")
+    flash(_("Card created."), "success")
     return redirect(url_for("main.show_board", board_id=column.board_id), code=303)
 
 
@@ -373,7 +385,7 @@ def update_card(card_id: int) -> ResponseReturnValue:
     for name, value in fields.items():
         setattr(card, name, value)
     db.session.commit()
-    flash("Card updated.", "success")
+    flash(_("Card updated."), "success")
     return redirect(url_for("main.show_board", board_id=card.board_id), code=303)
 
 
@@ -384,7 +396,7 @@ def archive_card(card_id: int) -> ResponseReturnValue:
     card = get_card_or_404(card_id)
     card.archived_at = current_time()
     db.session.commit()
-    flash("Card archived.", "success")
+    flash(_("Card archived."), "success")
     return redirect(url_for("main.show_board", board_id=card.board_id), code=303)
 
 
@@ -395,7 +407,7 @@ def restore_card(card_id: int) -> ResponseReturnValue:
     card = get_card_or_404(card_id)
     card.archived_at = None
     db.session.commit()
-    flash("Card restored.", "success")
+    flash(_("Card restored."), "success")
     return redirect(url_for("main.show_board", board_id=card.board_id), code=303)
 
 
@@ -405,7 +417,7 @@ def move_card(card_id: int) -> ResponseReturnValue:
 
     card = get_card_or_404(card_id)
     if card.archived_at is not None:
-        message = "Archived cards cannot be moved."
+        message = _("Archived cards cannot be moved.")
         if request.is_json:
             return jsonify(error=message), 422
         flash(message, "error")
@@ -415,7 +427,7 @@ def move_card(card_id: int) -> ResponseReturnValue:
 
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
-        return jsonify(error="Invalid JSON body."), 400
+        return jsonify(error=_("Invalid JSON body.")), 400
 
     target_id = payload.get("target_column_id")
     target_index = payload.get("target_index")
@@ -429,7 +441,7 @@ def move_card(card_id: int) -> ResponseReturnValue:
         or not valid_card_ids(expected_source)
         or not valid_card_ids(expected_target)
     ):
-        return jsonify(error="Invalid movement data."), 422
+        return jsonify(error=_("Invalid movement data.")), 422
 
     target = next(
         (column for column in card.board.columns if column.id == target_id),
@@ -437,7 +449,7 @@ def move_card(card_id: int) -> ResponseReturnValue:
     )
     if target is None:
         return jsonify(
-            error="The destination column does not belong to this board."
+            error=_("The destination column does not belong to this board.")
         ), 422
 
     source_cards = active_cards(card.column_id)
@@ -451,18 +463,18 @@ def move_card(card_id: int) -> ResponseReturnValue:
         or source_ids != expected_source
         or target_ids != expected_target
     ):
-        return jsonify(error="The board changed. Refresh and try again."), 409
+        return jsonify(error=_("The board changed. Refresh and try again.")), 409
 
     available_positions = len(target_cards) - (1 if target.id == card.column_id else 0)
     if not 0 <= target_index <= available_positions:
-        return jsonify(error="The requested position is invalid."), 422
+        return jsonify(error=_("The requested position is invalid.")), 422
 
     source_after, target_after = move_card_to_index(card, target, target_index)
     db.session.commit()
 
     return (
         jsonify(
-            message="Card moved.",
+            message=_("Card moved."),
             source_count=len(source_after),
             target_count=len(target_after),
         ),

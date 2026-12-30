@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"{% if g.preferences.theme %} data-theme="{{ g.preferences.theme }}"{% endif %}>
+<html lang="{{ language() }}"{% if g.preferences.theme %} data-theme="{{ g.preferences.theme }}"{% endif %}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,16 +11,22 @@
   <body>
     <header class="topbar">
       <a class="brand" href="{{ url_for('main.list_boards') }}">Tasks Kanban</a>
-      <span class="topbar-caption">Organize work, one task at a time.</span>
+      <span class="topbar-caption">{{ _("Organize work, one task at a time.") }}</span>
       <form class="topbar-controls" method="post"
             action="{{ url_for('main.save_preference') }}">
+        {% set other = "en" if language() == "pt" else "pt" %}
         {% set is_dark = g.preferences.theme == "dark" %}
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button class="theme-toggle" id="theme-toggle" type="submit" name="theme"
+        <button class="topbar-button" type="submit" name="language"
+                value="{{ other }}" lang="{{ other }}"
+                title="{{ 'Mudar para português' if other == 'pt' else 'Switch to English' }}">
+          {{ other|upper }}
+        </button>
+        <button class="topbar-button" id="theme-toggle" type="submit" name="theme"
                 value="{{ 'light' if is_dark else 'dark' }}"
-                aria-label="Dark theme" title="Dark theme"
+                aria-label="{{ _('Dark theme') }}" title="{{ _('Dark theme') }}"
                 aria-pressed="{{ 'true' if is_dark else 'false' }}">
-          <span aria-hidden="true"></span>
+          <span class="theme-icon" aria-hidden="true"></span>
         </button>
       </form>
     </header>

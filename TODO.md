@@ -108,7 +108,7 @@
   - Keep typed values after a rejected form and show each error beside its field.
   - Replace the archive confirmation with an undo action.
   - Return focus and scroll position to the affected card after each action.
-  - Style error pages and link them back to the board.
+  - Style and translate error pages, and link them back to the board.
 - [ ] Make due dates readable at a glance.
   - Show the time and an unambiguous date format.
   - Reserve the alert color for overdue cards and name that state in text.
@@ -124,9 +124,9 @@
   - Store it in the database; `localStorage` is lost when the port changes.
   - Render it on the server, so a slow load cannot flash the wrong one.
   - Soften the toggle corners, keep one label, and let `aria-pressed` carry the state.
-- [ ] Add a language button beside the theme toggle.
+- [x] Add a language button beside the theme toggle.
   - Save the language with the runtime data, like the theme.
-- [ ] Add complete Portuguese localization.
+- [x] Add complete Portuguese localization.
   - Translate templates, validation messages, flash messages, and status text.
   - Externalize JavaScript labels and notifications.
   - Keep English as the fallback language.
