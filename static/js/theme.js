@@ -1,35 +1,28 @@
 (() => {
-  const toggle = document.getElementById("theme-toggle");
-  if (!toggle) {
-    return;
+  const root = document.documentElement;
+
+  if (!root.dataset.theme) {
+    const prefersDark = matchMedia("(prefers-color-scheme: dark)").matches;
+    root.dataset.theme = prefersDark ? "dark" : "light";
   }
 
-  if (!document.documentElement.dataset.theme) {
-    const savedTheme = localStorage.getItem("tasks-kanban-theme");
-    const theme =
-      savedTheme ||
-      (window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light");
-    document.documentElement.dataset.theme = theme;
-  }
+  document.addEventListener("DOMContentLoaded", () => {
+    const toggle = document.getElementById("theme-toggle");
 
-  function applyTheme(theme) {
-    document.documentElement.dataset.theme = theme;
-    const isDark = theme === "dark";
-    toggle.setAttribute("aria-pressed", String(isDark));
-    toggle.setAttribute(
-      "aria-label",
-      isDark ? "Activate light theme" : "Activate dark theme",
-    );
-    toggle.querySelector("span").textContent = isDark ? "☀" : "☾";
-  }
+    function applyTheme(theme) {
+      const isDark = theme === "dark";
+      root.dataset.theme = theme;
+      toggle.value = isDark ? "light" : "dark";
+      toggle.setAttribute("aria-pressed", String(isDark));
+    }
 
-  applyTheme(document.documentElement.dataset.theme || "light");
-  toggle.addEventListener("click", () => {
-    const nextTheme =
-      document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    localStorage.setItem("tasks-kanban-theme", nextTheme);
-    applyTheme(nextTheme);
+    applyTheme(root.dataset.theme);
+    toggle.addEventListener("click", (event) => {
+      event.preventDefault();
+      const body = new FormData(toggle.form);
+      body.set("theme", toggle.value);
+      applyTheme(toggle.value);
+      fetch(toggle.form.action, { method: "POST", body, redirect: "manual" });
+    });
   });
 })();

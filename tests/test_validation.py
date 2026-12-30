@@ -68,7 +68,12 @@ def test_json_errors_have_json_body(client) -> None:
 
 
 @pytest.mark.parametrize(
-    "change", ["DROP TABLE boards", "ALTER TABLE boards RENAME COLUMN name TO title"]
+    "change",
+    [
+        "DROP TABLE boards",
+        "DROP TABLE preferences",
+        "ALTER TABLE boards RENAME COLUMN name TO title",
+    ],
 )
 def test_missing_or_outdated_database_returns_503(client, caplog, change) -> None:
     db.session.execute(text(change))

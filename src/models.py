@@ -138,3 +138,12 @@ class Card(db.Model):
         if self.due_at is None or self.archived_at is not None:
             return False
         return datetime.now() > self.due_at
+
+
+class Preference(db.Model):
+    """Stores one interface preference, such as the theme, by name."""
+
+    __tablename__ = "preferences"
+
+    name: Mapped[str] = mapped_column(String(20), primary_key=True)
+    value: Mapped[str] = mapped_column(String(20), nullable=False)

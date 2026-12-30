@@ -115,15 +115,17 @@
   - Remove the endless pulse animation.
 - [ ] Improve theme and control accessibility.
   - Raise text contrast to 4.5:1; 9 of 11 light and 3 of 11 dark color pairs fail.
-  - Keep one theme toggle label and let `aria-pressed` carry the state.
 - [ ] Validate complete keyboard accessibility.
   - Review navigation, focus order, landmarks, live regions, and error states.
   - Keep every drag-and-drop operation available through existing keyboard controls.
   - Disable up and down controls at the edges of a column.
   - Validate archive, undo, and restore flows.
-- [ ] Consolidate theme and language preferences.
-  - Store them with the runtime data; `localStorage` is lost when the port changes.
-  - Render the saved theme on the server, so a slow load cannot flash the wrong one.
+- [x] Save the theme with the runtime data.
+  - Store it in the database; `localStorage` is lost when the port changes.
+  - Render it on the server, so a slow load cannot flash the wrong one.
+  - Soften the toggle corners, keep one label, and let `aria-pressed` carry the state.
+- [ ] Add a language button beside the theme toggle.
+  - Save the language with the runtime data, like the theme.
 - [ ] Add complete Portuguese localization.
   - Translate templates, validation messages, flash messages, and status text.
   - Externalize JavaScript labels and notifications.

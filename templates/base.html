@@ -1,20 +1,28 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if g.preferences.theme %} data-theme="{{ g.preferences.theme }}"{% endif %}>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{% block title %}Tasks Kanban{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
   </head>
   <body>
     <header class="topbar">
       <a class="brand" href="{{ url_for('main.list_boards') }}">Tasks Kanban</a>
       <span class="topbar-caption">Organize work, one task at a time.</span>
-      <button class="theme-toggle" id="theme-toggle" type="button"
-              aria-label="Toggle theme" title="Toggle theme">
-        <span aria-hidden="true"></span>
-      </button>
+      <form class="topbar-controls" method="post"
+            action="{{ url_for('main.save_preference') }}">
+        {% set is_dark = g.preferences.theme == "dark" %}
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="theme-toggle" id="theme-toggle" type="submit" name="theme"
+                value="{{ 'light' if is_dark else 'dark' }}"
+                aria-label="Dark theme" title="Dark theme"
+                aria-pressed="{{ 'true' if is_dark else 'false' }}">
+          <span aria-hidden="true"></span>
+        </button>
+      </form>
     </header>
     <main class="page">
       {% with messages = get_flashed_messages(with_categories=true) %}
@@ -28,7 +36,6 @@
       {% endwith %}
       {% block content %}{% endblock %}
     </main>
-    <script defer src="{{ url_for('static', filename='js/theme.js') }}"></script>
     {% block scripts %}{% endblock %}
   </body>
 </html>

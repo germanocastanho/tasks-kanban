@@ -11,6 +11,7 @@ from flask import (
     Flask,
     abort,
     flash,
+    g,
     jsonify,
     redirect,
     render_template,
@@ -22,7 +23,7 @@ from sqlalchemy import select
 
 from src.board import POSITION_GAP, ensure_board
 from src.db import db
-from src.models import Board, BoardColumn, Card, current_time
+from src.models import Board, BoardColumn, Card, Preference, current_time
 
 main = Blueprint("main", __name__)
 
@@ -31,6 +32,7 @@ DESCRIPTION_MAX = 10_000
 ASSIGNEE_MAX = 120
 PRIORITIES = ("low", "medium", "high")
 DUE_FORMAT = "%Y-%m-%dT%H:%M"
+PREFERENCES = {"theme": ("light", "dark")}
 
 
 def get_column_or_404(column_id: int) -> BoardColumn:
@@ -213,6 +215,29 @@ def move_card_from_form(card: Card) -> ResponseReturnValue:
     db.session.commit()
     flash("Card moved.", "success")
     return redirect(url_for("main.show_board", board_id=board.id), code=303)
+
+
+@main.before_request
+def load_preferences() -> None:
+    """Reads the saved preferences, which templates find in `g.preferences`."""
+
+    rows = db.session.execute(select(Preference.name, Preference.value))
+    g.preferences = dict(rows.all())
+
+
+@main.post("/preferences")
+def save_preference() -> ResponseReturnValue:
+    """Saves a preference chosen in the header, rejecting unknown values."""
+
+    for name, choices in PREFERENCES.items():
+        value = request.form.get(name)
+        if value is None:
+            continue
+        if value not in choices:
+            abort(422)
+        db.session.merge(Preference(name=name, value=value))
+    db.session.commit()
+    return redirect(url_for("main.home"), code=303)
 
 
 @main.get("/")
